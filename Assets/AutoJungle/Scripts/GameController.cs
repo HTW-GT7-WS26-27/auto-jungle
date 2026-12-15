@@ -1,0 +1,375 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UIElements;
+
+namespace AutoJungle
+{
+    public enum Phase { Title, Shop, Battle, Result, Draft, Ended }
+
+    /// <summary>Owns the game's phase, connects the rules (RunState, BattleSim) to the scene and UI.</summary>
+    public class GameController : MonoBehaviour
+    {
+        [SerializeField] AssetCatalog catalog;
+        [SerializeField] Camera cam;
+        [SerializeField] Light sun;
+        [SerializeField] UIDocument document;
+
+        public RunState Run { get; private set; }
+        public Phase Phase { get; private set; }
+        public bool Paused { get; private set; }
+        public int Speed { get; private set; } = 1;
+        public AnimalView Selected { get; private set; }
+        public BattleSim Sim { get; private set; }
+        public GameUI UI { get; private set; }
+        public Sfx Sfx { get; private set; }
+        public IconStudio Icons { get; private set; }
+        public Camera Cam => cam;
+        /// <summary>Win or loss of each battle fought, oldest first.</summary>
+        public readonly List<bool> History = new List<bool>();
+
+        Arena arena; Effects effects; CameraRig rig; Material sky;
+        readonly Dictionary<OwnedAnimal, AnimalView> mine = new Dictionary<OwnedAnimal, AnimalView>();
+        readonly List<AnimalView> enemies = new List<AnimalView>(), cast = new List<AnimalView>();
+        readonly Dictionary<Unit, AnimalView> fighters = new Dictionary<Unit, AnimalView>();
+        float tickDebt, endDelay; bool lastWon; AnimalView dragged; bool moved; Vector2 downAt;
+
+        T Child<T>() where T : Component { var c = new GameObject(typeof(T).Name).AddComponent<T>(); c.transform.SetParent(transform, false); return c; }
+
+        void Start()
+        {
+            Sfx = Child<Sfx>(); Sfx.Init();
+            Icons = Child<IconStudio>(); Icons.Init(catalog);
+            effects = Child<Effects>(); effects.Init(catalog);
+            arena = Child<Arena>(); arena.Init(catalog);
+            rig = Child<CameraRig>(); rig.Init(cam);
+            sky = new Material(catalog.SkyMaterial); RenderSettings.skybox = sky;
+            UI = new GameUI(this, document.rootVisualElement);
+            if (Run == null) ToTitle();
+            rig.Snap();
+        }
+
+        void OnDestroy() => Time.timeScale = 1;
+
+        // ---- phases ----
+        void SetPhase(Phase p)
+        {
+            Phase = p; ApplyTime();
+            rig.Set(p == Phase.Title ? CameraRig.Pose.Title : p == Phase.Shop ? CameraRig.Pose.Shop : CameraRig.Pose.Battle);
+            arena.ShowMarkers(false, -1);
+            ApplyMood(Run == null || p == Phase.Title ? 0 : (Run.Battle - 1) / 4);
+        }
+
+        void ApplyTime() => Time.timeScale = Paused ? 0 : Phase == Phase.Battle ? Speed : 1;
+
+        void ApplyMood(int act)
+        {
+            sky.SetColor("_Top", Palette.Sky(act, 0)); sky.SetColor("_Horizon", Palette.Sky(act, 1)); sky.SetColor("_Cloud", Palette.Sky(act, 2));
+            sun.color = Palette.Sky(act, 3);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = Color.Lerp(Palette.Sky(act, 1), Color.white, .25f) * .95f;
+            RenderSettings.ambientEquatorColor = Color.Lerp(Palette.Sky(act, 1), Palette.Cream, .5f) * .75f;
+            RenderSettings.ambientGroundColor = Palette.Clay * .5f;
+        }
+
+        public void ToTitle()
+        {
+            ClearAll(); Run = null; Paused = false; Sfx.Ducked = false; SetPhase(Phase.Title);
+            string[] show = { "lion", "panda", "fox", "penguin", "bunny", "bee", "elephant", "pig" };
+            for (int i = 0; i < show.Length; i++)
+            {
+                var v = AnimalView.Create(catalog, GameData.Find(show[i]), transform); float a = i * Mathf.PI * 2 / show.Length;
+                v.SetSize(2, false); v.Target = new Vector3(Mathf.Sin(a) * 3.4f, Arena.Floor, -Mathf.Cos(a) * 3f); v.Facing = new Vector3(v.Target.x * .3f, 0, -1); v.Snap(); v.Play("dance"); cast.Add(v);
+            }
+            UI.Refresh(); UI.ShowTitle(PlayerPrefs.GetInt("aj.best", 0));
+        }
+
+        public void StartRun() => StartRun(System.Environment.TickCount);
+        public void StartRun(int seed)
+        {
+            ClearAll(); Paused = false; Sfx.Ducked = false; History.Clear(); Speed = 1;
+            Run = new RunState(seed); Run.Merged += OnMerged;
+            UI.CloseScreen(); EnterShop();
+            UI.Banner("Battle 1", "Buy a few animals, then fight");
+        }
+
+        void EnterShop()
+        {
+            SetPhase(Phase.Shop); ClearBattle(); Sync(); SpawnEnemies(); UI.Refresh();
+        }
+
+        void SpawnEnemies()
+        {
+            foreach (var e in Run.Enemies)
+            {
+                var v = AnimalView.Create(catalog, e.Def, transform); v.Spec = e; v.SetSize(e.Star, e.Boss); v.AddBubble(catalog.SpriteMaterial);
+                var p = BattleSim.CellPos(e.Cell, 1); v.Target = new Vector3(p.x, Arena.Floor, p.y); v.Facing = Vector3.back; v.Snap(); v.Pop(-.6f);
+                enemies.Add(v); UI.AddBar(v, true);
+            }
+        }
+
+        void Remove(AnimalView v) { if (Selected == v) Selected = null; UI.RemoveBar(v); Destroy(v.gameObject); }
+        void ClearBattle() { foreach (var v in enemies) Remove(v); enemies.Clear(); fighters.Clear(); Sim = null; effects.Clear(); }
+        void ClearAll()
+        {
+            ClearBattle(); foreach (var v in mine.Values) Remove(v); mine.Clear(); foreach (var v in cast) Destroy(v.gameObject); cast.Clear(); dragged = null; Selected = null;
+        }
+
+        /// <summary>Makes the scene match the owned animals.</summary>
+        void Sync()
+        {
+            foreach (var gone in mine.Keys.Where(a => !Run.Animals.Contains(a)).ToList()) { Remove(mine[gone]); mine.Remove(gone); }
+            foreach (var a in Run.Animals)
+            {
+                if (!mine.TryGetValue(a, out var v) || v.Gone)
+                {
+                    if (v) Remove(v);
+                    v = AnimalView.Create(catalog, a.Def, transform); v.Owned = a; v.AddBubble(catalog.SpriteMaterial);
+                    v.Target = Arena.SlotPos(a.Slot); v.Snap(); v.Pop(-.5f); mine[a] = v; UI.AddBar(v, false);
+                }
+                v.Spec = a.ToSpec(); v.Unit = null; v.SetSize(a.Star, false); v.Facing = Vector3.forward; v.Play("idle");
+                if (v != dragged) v.Target = Arena.SlotPos(a.Slot);
+            }
+        }
+
+        // ---- shop actions ----
+        bool Shopping => Phase == Phase.Shop && !Paused;
+        void Deny(string why) { Sfx.Play("deny"); UI.Toast(why); }
+        void Changed() { Sync(); UI.Refresh(); }
+
+        public void BuyAnimal(int i)
+        {
+            if (!Shopping) return;
+            var why = Run.WhyNotBuy(i); if (why != null) { Deny(why); return; }
+            var a = Run.Buy(i); Sfx.Play("buy"); Changed(); UI.PopGold();
+            var v = mine[a]; v.Hop(); v.Play("gesture-positive"); effects.Burst(v.Centre, Palette.Tier(a.Def.Tier)); Select(v);
+        }
+
+        void OnMerged(OwnedAnimal a)
+        {
+            Sync(); var v = mine[a]; Sfx.Play("merge"); v.Pop(.6f); effects.Confetti(v.Centre); effects.Shockwave(v.transform.position, 2.4f, Palette.Gold, .6f);
+            UI.Banner(a.Def.Name, a.Star == 3 ? "Reached three stars!" : "Reached two stars!", 1200);
+        }
+
+        public void BuyItem(int i)
+        {
+            if (!Shopping) return;
+            if (!Run.BuyItem(i)) { Deny("Not enough gold"); return; }
+            Sfx.Play("buy"); UI.Refresh(); UI.PopGold();
+        }
+
+        public void Reroll() { if (!Shopping) return; if (Run.Reroll()) { UI.Refresh(); UI.PopGold(); } else Deny("Not enough gold"); }
+        public void ToggleFreeze() { if (!Shopping) return; Run.Frozen = !Run.Frozen; UI.Refresh(); }
+        public void Expand()
+        {
+            if (!Shopping) return;
+            if (Run.ExpandCap()) { Sfx.Play("merge"); UI.Refresh(); UI.PopGold(); UI.Toast($"Your team can now hold {Run.Cap} animals"); }
+            else Deny(Run.CapCost < 0 ? "Your team is at its largest" : "Not enough gold");
+        }
+
+        public void TrainSelected()
+        {
+            if (!Shopping || !Selected || Selected.Owned == null) return;
+            if (!Run.Train(Selected.Owned)) { Deny(Run.TrainCost(Selected.Owned) < 0 ? "Already fully trained" : "Not enough gold"); return; }
+            var v = Selected; Sfx.Play("heal"); Changed(); UI.PopGold(); v.Pop(.35f); v.Play("eat"); v.Hop(.6f); effects.Burst(v.Centre, Palette.Grass, 14);
+        }
+
+        public void SellSelected() { if (Shopping && Selected && Selected.Owned != null) Sell(Selected); }
+        void Sell(AnimalView v) { effects.Burst(v.Centre, Palette.Gold, 14); Run.Sell(v.Owned); Sfx.Play("sell"); Changed(); UI.PopGold(); }
+
+        void Select(AnimalView v) { Selected = v; UI.RefreshInspector(); }
+
+        // ---- pointer on the scene ----
+        AnimalView PickAt(Vector2 vp)
+        {
+            var ray = cam.ViewportPointToRay(vp); AnimalView best = null; float bd = float.MaxValue;
+            foreach (var v in mine.Values.Concat(enemies))
+            {
+                if (!v.gameObject.activeSelf) continue;
+                float along = Vector3.Dot(v.Centre - ray.origin, ray.direction), off = Vector3.Distance(ray.GetPoint(along), v.Centre);
+                if (off < v.Height * .55f && along < bd) { bd = along; best = v; }
+            }
+            return best;
+        }
+        Vector3 GroundAt(Vector2 vp) { var ray = cam.ViewportPointToRay(vp); return ray.GetPoint((Arena.Floor - ray.origin.y) / ray.direction.y); }
+
+        public void WorldDown(Vector2 vp)
+        {
+            if (Paused || Phase != Phase.Shop && Phase != Phase.Battle) return;
+            var v = PickAt(vp);
+            if (UI.HeldItem != null && Phase == Phase.Shop) { GiveHeld(v); return; }
+            Select(v); downAt = vp; moved = false;
+            if (v && v.Owned != null && Phase == Phase.Shop) dragged = v;
+        }
+
+        public void WorldMove(Vector2 vp, bool overShop)
+        {
+            if (!dragged) return;
+            if (!moved && (vp - downAt).magnitude < .008f) return;
+            moved = true; dragged.Dragging = true;
+            var p = GroundAt(vp); dragged.Target = new Vector3(p.x, Arena.Floor, p.z);
+            arena.ShowMarkers(true, overShop ? -1 : Arena.SlotAt(p)); UI.ShowSell(dragged.Owned, overShop);
+        }
+
+        public void WorldUp(Vector2 vp, bool overShop)
+        {
+            if (UI.EndItemDrag())
+            {
+                var over = PickAt(vp);
+                if (over && over.Owned != null && !overShop) GiveHeld(over);
+                return;
+            }
+            if (!dragged) return;
+            var v = dragged; dragged = null; v.Dragging = false; arena.ShowMarkers(false, -1); UI.ShowSell(null, false);
+            if (!moved || Phase != Phase.Shop) return;
+            if (overShop) { Sell(v); return; }
+            int slot = Arena.SlotAt(v.Target);
+            if (slot >= 0 && !Run.Move(v.Owned, slot)) Deny($"Your team is full ({Run.Cap}). Buy a team slot or swap");
+            else if (slot >= 0) { Sfx.Play("place"); v.Pop(-.25f); }
+            Changed();
+        }
+
+        void GiveHeld(AnimalView v)
+        {
+            var item = UI.HeldItem; UI.ClearHeld();
+            if (!v || v.Owned == null) return;
+            if (!Run.Equip(item, v.Owned)) { Deny("That animal already holds two items"); return; }
+            Sfx.Play("merge", .6f); Selected = v; Changed(); v.Pop(.35f); effects.Burst(v.Centre, Palette.Blue, 14);
+        }
+
+        // ---- battle ----
+        public void StartBattle()
+        {
+            if (!Shopping) return;
+            if (Run.TeamCount == 0) { Deny("Put at least one animal on the green"); return; }
+            UI.ClearHeld(); if (dragged) { dragged.Dragging = false; dragged = null; } Sync();
+            Sim = Run.StartBattle(); tickDebt = 0; endDelay = 0; fighters.Clear();
+            foreach (var u in Sim.Units)
+            {
+                var v = u.Side == 0 ? mine[u.Spec.Owner] : enemies.Find(e => e.Spec == u.Spec);
+                v.Unit = u; fighters[u] = v;
+            }
+            Selected = null; SetPhase(Phase.Battle); Sfx.Play("horn"); UI.Refresh();
+            UI.Banner(Run.IsBoss ? EnemyGen.BossName(Run.Battle) : $"Battle {Run.Battle}", "Fight!", 900);
+        }
+
+        public void SetSpeed(int s) { Speed = s; ApplyTime(); UI.Refresh(); }
+
+        void Update()
+        {
+            var k = Keyboard.current;
+            if (k != null)
+            {
+                if (k.escapeKey.wasPressedThisFrame) TogglePause();
+                if (k.rKey.wasPressedThisFrame) Reroll();
+            }
+            if (Phase != Phase.Battle || Paused) return;
+            if (Sim.Winner < 0)
+            {
+                tickDebt += Mathf.Min(Time.deltaTime, .25f);
+                while (tickDebt >= BattleSim.Dt && Sim.Winner < 0) { tickDebt -= BattleSim.Dt; Sim.Tick(); }
+                foreach (var e in Sim.Events) Draw(e);
+                Sim.Events.Clear();
+                foreach (var (u, v) in fighters)
+                {
+                    if (!u.Alive) continue;
+                    v.Target = new Vector3(u.Pos.x, Arena.Floor, u.Pos.y);
+                    if (u.Target != null) { var d = u.Target.Pos - u.Pos; v.Facing = new Vector3(d.x, 0, d.y); }
+                    v.Play(u.StunT > 0 ? "static" : u.Moving ? (u.Def.Speed > 3 ? "run" : "walk") : "idle");
+                }
+                if (Sim.Winner >= 0) BattleOver();
+            }
+            else if ((endDelay -= Time.unscaledDeltaTime) <= 0) FinishBattle();
+        }
+
+        void LateUpdate()
+        {
+            if (UI == null) return;
+            arena.MarkSelected(Selected && Phase == Phase.Shop ? Selected.transform : null);
+            UI.TickOverlay(Time.unscaledDeltaTime * (Paused ? 0 : 1));
+        }
+
+        void Draw(BattleEvent e)
+        {
+            fighters.TryGetValue(e.Src ?? e.Dst, out var src); var dst = e.Dst != null ? fighters[e.Dst] : null;
+            switch (e.Type)
+            {
+                case Ev.Attack:
+                    var dir = dst.transform.position - src.transform.position; dir.y = 0;
+                    src.Lunge(e.Src.Def.Melee ? dir : dir * .3f);
+                    if (!e.Src.Def.Melee) { effects.Shoot(src.Centre, dst, e.Value, e.Src.Side == 1 ? "ball-red" : e.Src.Def.Role == Role.Mystic ? "ball-green" : "ball-blue"); Sfx.Play("shoot", .35f); }
+                    break;
+                case Ev.Damage:
+                    dst.Flash(Color.white, e.Crit || e.Ability ? 1 : .6f); dst.Pop(e.Crit || e.Ability ? -.3f : -.14f);
+                    if (e.Value >= 1) UI.Number(dst.Centre, $"{e.Value:0}" + (e.Crit ? "!" : ""), e.Crit ? Palette.Gold : e.Ability ? Palette.Hex(0xFF9D5C) : Palette.Cream, e.Crit || e.Ability ? 36 : 24);
+                    if (e.Crit || e.Ability) effects.Burst(dst.Centre, e.Crit ? Palette.Gold : Palette.Clay, 6);
+                    if (e.Crit) rig.Shake(.22f);
+                    Sfx.Play(e.Crit ? "crit" : "hit", .5f); break;
+                case Ev.Heal: if (e.Value >= 1) UI.Number(dst.Centre, $"+{e.Value:0}", Palette.Heal, 28); effects.Burst(dst.Centre, Palette.Heal, 6, 2); Sfx.Play("heal", .35f); break;
+                case Ev.Shield: dst.Pop(.2f); effects.Burst(dst.Centre, Palette.Shield, 5, 2); break;
+                case Ev.Dodge: UI.Number(dst.Centre, "Dodge", Palette.Shield, 22); dst.Hop(.5f); break;
+                case Ev.Stun: UI.Number(dst.Centre, "Stunned", Palette.Gold, 22); break;
+                case Ev.Buff: effects.Burst(dst.Centre, Palette.Gold, 5, 2); dst.Pop(.15f); break;
+                case Ev.Cast:
+                    src.Pop(.45f); src.Hop(.8f); src.Play("gesture-positive"); UI.Number(src.Centre + Vector3.up * .5f, e.Src.Def.AbilityName, Palette.Gold, 25);
+                    effects.Shockwave(src.transform.position, 1.1f, Palette.Trait(GameData.TraitIndex(e.Src.Def.Role))); Sfx.Play("cast", .45f); break;
+                case Ev.Area: effects.Shockwave(new Vector3(e.Pos.x, 0, e.Pos.y), e.Value + .4f, Palette.Trait(GameData.TraitIndex(e.Src.Def.Tribe)), .5f); rig.Shake(.3f); break;
+                case Ev.Leap: src.Hop(1); effects.Burst(src.Centre, Palette.Cream, 8); break;
+                case Ev.Revive: UI.Number(dst.Centre, "Second wind!", Palette.Heal, 30); effects.Shockwave(dst.transform.position, 1.6f, Palette.Heal); dst.Pop(.6f); Sfx.Play("merge", .6f); break;
+                case Ev.Death: dst.Die(); effects.Burst(dst.Centre, Palette.Cream, 14, 3.5f, .34f); rig.Shake(e.Dst.Spec.Boss ? 1 : .35f); Sfx.Play("death", .6f); break;
+            }
+        }
+
+        void BattleOver()
+        {
+            lastWon = Sim.Winner == 0; endDelay = 1.9f; Speed = Mathf.Min(Speed, 4); Time.timeScale = 1;
+            foreach (var (u, v) in fighters) if (u.Alive) v.Play("dance");
+            Sfx.Play(lastWon ? "win" : "lose"); UI.Banner(lastWon ? "Victory!" : "Defeat", "", 1500);
+            if (lastWon) { effects.Confetti(new Vector3(-2, 1, 0)); effects.Confetti(new Vector3(2, 1, 0)); }
+        }
+
+        void FinishBattle()
+        {
+            var pay = Run.PayoutFor(lastWon); Run.FinishBattle(lastWon); SetPhase(Phase.Result);
+            // A lost final boss is fought again, so its pip stays open.
+            if (lastWon || Run.Battle != GameData.FinalBattle) History.Add(lastWon);
+            if (Run.Wins > PlayerPrefs.GetInt("aj.best", 0)) PlayerPrefs.SetInt("aj.best", Run.Wins);
+            UI.Refresh();
+            if (Run.Hearts <= 0) End(false);
+            else if (lastWon && Run.Battle == GameData.FinalBattle) End(true);
+            else UI.ShowResult(lastWon, pay, Sim.Units.Where(u => u.Side == 0).ToList());
+        }
+
+        void End(bool victory)
+        {
+            SetPhase(Phase.Ended); UI.Refresh(); UI.ShowEnd(victory, Run.Wins, PlayerPrefs.GetInt("aj.best", 0));
+            if (victory) { Sfx.Play("merge"); for (int x = -4; x <= 4; x += 4) effects.Confetti(new Vector3(x, 1, 0)); }
+        }
+
+        public void ContinueEndless() => AfterResult();
+
+        public void AfterResult()
+        {
+            if (Phase != Phase.Result && Phase != Phase.Ended) return;
+            var choices = Run.DraftDue(lastWon) ? Run.DraftChoices() : null;
+            if (choices != null && choices.Count > 0) { SetPhase(Phase.Draft); UI.ShowDraft(choices); }
+            else NextShop();
+        }
+
+        public void PickRelic(RelicDef r) { if (Phase != Phase.Draft) return; Run.TakeRelic(r); Sfx.Play("merge"); NextShop(); }
+
+        void NextShop()
+        {
+            Run.NextShop(lastWon); UI.CloseScreen(); EnterShop();
+            UI.Banner(Run.IsBoss ? "Boss ahead" : $"Battle {Run.Battle}", Run.IsBoss ? EnemyGen.BossName(Run.Battle) : "Shop time", 1000);
+        }
+
+        public void TogglePause()
+        {
+            if (Phase != Phase.Shop && Phase != Phase.Battle) return;
+            Paused = !Paused; Sfx.Ducked = Paused; ApplyTime();
+            if (Paused) UI.ShowPause(); else UI.CloseScreen();
+        }
+    }
+}

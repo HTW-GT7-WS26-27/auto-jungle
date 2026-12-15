@@ -1,0 +1,197 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace AutoJungle
+{
+    public class OwnedAnimal
+    {
+        public AnimalDef Def; public int Star = 1, Train;
+        public readonly List<ItemDef> Items = new List<ItemDef>();
+        /// <summary>Board cell, or <see cref="RunState.BenchBase"/> + bench index.</summary>
+        public int Slot;
+        public bool OnBoard => Slot < RunState.BenchBase;
+        public UnitSpec ToSpec() => new UnitSpec { Def = Def, Star = Star, Train = Train, Cell = Slot, Items = Items, Owner = this };
+    }
+
+    /// <summary>One run: economy, shop, team and progress. Pure rules, no scene access.</summary>
+    public class RunState
+    {
+        public const int BenchBase = 100, BenchSize = 7, ShopAnimals = 5, ShopItems = 2, RerollCost = 1;
+
+        public int Gold = GameData.StartGold, Hearts = GameData.StartHearts, Battle = 1, CapLevel, Wins;
+        public bool Frozen;
+        public int FreeRerolls;
+        public readonly List<OwnedAnimal> Animals = new List<OwnedAnimal>();
+        public readonly List<ItemDef> Bag = new List<ItemDef>();
+        public readonly List<RelicDef> Relics = new List<RelicDef>();
+        public readonly AnimalDef[] Offers = new AnimalDef[ShopAnimals];
+        public readonly ItemDef[] ItemOffers = new ItemDef[ShopItems];
+        public List<UnitSpec> Enemies;
+        /// <summary>Raised with the merged animal whenever three copies combine.</summary>
+        public event Action<OwnedAnimal> Merged;
+
+        public readonly Random Rng;
+
+        public RunState(int seed) { Rng = new Random(seed); RollShop(); Enemies = EnemyGen.Make(Battle, Rng); }
+
+        // ---- derived values ----
+        public int Cap => GameData.StartCap + CapLevel + Relics.Sum(r => r.Cap);
+        public int CapCost => CapLevel < GameData.CapCosts.Length ? GameData.CapCosts[CapLevel] : -1;
+        public IEnumerable<OwnedAnimal> Team => Animals.Where(a => a.OnBoard);
+        public int TeamCount => Team.Count();
+        public OwnedAnimal At(int slot) => Animals.FirstOrDefault(a => a.Slot == slot);
+        public int ItemCost(ItemDef i) => Math.Max(1, i.Cost - Relics.Sum(r => r.ItemDiscount));
+        public int TrainCost(OwnedAnimal a) => a.Train >= GameData.MaxTrain ? -1 : Math.Max(1, 2 + a.Train - Relics.Sum(r => r.TrainDiscount));
+        public int SellValue(OwnedAnimal a) => Math.Max(1, a.Def.Tier * (a.Star == 1 ? 1 : a.Star == 2 ? 3 : 9) - (a.Star - 1)) + a.Train;
+        public int Interest => Math.Min(3, Gold / 10);
+        public Mods TeamMods => Relics.Aggregate(new Mods(), (m, r) => m.Add(r.Team));
+        public int[] TraitCounts => BattleSim.CountTraits(Team.Select(a => a.Def));
+        public bool IsBoss => EnemyGen.IsBoss(Battle);
+        public int CopiesOf(AnimalDef d, int star) => Animals.Count(a => a.Def == d && a.Star == star);
+
+        // ---- shop ----
+        void RollShop()
+        {
+            for (int i = 0; i < Offers.Length; i++)
+            {
+                var pool = GameData.OfTier(GameData.RollTier(Battle, Rng));
+                Offers[i] = pool[Rng.Next(pool.Count)];
+            }
+            for (int i = 0; i < ItemOffers.Length; i++) ItemOffers[i] = GameData.Items[Rng.Next(GameData.Items.Length)];
+        }
+
+        public bool Reroll()
+        {
+            if (FreeRerolls > 0) FreeRerolls--;
+            else if (Gold >= RerollCost) Gold -= RerollCost;
+            else return false;
+            Frozen = false; RollShop(); return true;
+        }
+
+        /// <summary>Why an offer can't be bought, or null when it can.</summary>
+        public string WhyNotBuy(int i)
+        {
+            var d = Offers[i];
+            if (d == null) return "Sold out";
+            if (Gold < d.Tier) return "Not enough gold";
+            if (FreeSlot(d) < 0 && CopiesOf(d, 1) < 2) return "No room: sell an animal first";
+            return null;
+        }
+
+        public OwnedAnimal Buy(int i)
+        {
+            if (WhyNotBuy(i) != null) return null;
+            var a = new OwnedAnimal { Def = Offers[i], Slot = FreeSlot(Offers[i]) };
+            Gold -= a.Def.Tier; Offers[i] = null;
+            Animals.Add(a);
+            return TryMerge(a) ?? a;
+        }
+
+        public bool BuyItem(int i)
+        {
+            var item = ItemOffers[i];
+            if (item == null || Gold < ItemCost(item)) return false;
+            Gold -= ItemCost(item); Bag.Add(item); ItemOffers[i] = null; return true;
+        }
+
+        public bool ExpandCap()
+        {
+            if (CapCost < 0 || Gold < CapCost) return false;
+            Gold -= CapCost; CapLevel++; return true;
+        }
+
+        public bool Train(OwnedAnimal a)
+        {
+            int c = TrainCost(a);
+            if (c < 0 || Gold < c) return false;
+            Gold -= c; a.Train++; return true;
+        }
+
+        public void Sell(OwnedAnimal a)
+        {
+            if (!Animals.Remove(a)) return;
+            Gold += SellValue(a); Bag.AddRange(a.Items);
+        }
+
+        public bool Equip(ItemDef item, OwnedAnimal a)
+        {
+            if (a.Items.Count >= GameData.MaxItems || !Bag.Remove(item)) return false;
+            a.Items.Add(item); return true;
+        }
+
+        // ---- team ----
+        int FreeSlot(AnimalDef d)
+        {
+            if (TeamCount < Cap)
+            {
+                // Sturdy animals start in front, ranged ones at the back, filling from the middle.
+                int row = d.Role == Role.Guardian ? 0 : d.Role == Role.Striker ? 1 : 2;
+                foreach (int r in new[] { row, 1, 2, 0 })
+                    foreach (int c in new[] { 2, 3, 1, 4, 0, 5 })
+                        if (At(r * BattleSim.Cols + c) == null) return r * BattleSim.Cols + c;
+            }
+            for (int b = 0; b < BenchSize; b++) if (At(BenchBase + b) == null) return BenchBase + b;
+            return -1;
+        }
+
+        /// <summary>Moves an animal, swapping with whoever is there. False when the team is full.</summary>
+        public bool Move(OwnedAnimal a, int slot)
+        {
+            var other = At(slot);
+            if (other == a) return true;
+            if (slot < BenchBase && !a.OnBoard && other == null && TeamCount >= Cap) return false;
+            if (other != null) other.Slot = a.Slot;
+            a.Slot = slot; return true;
+        }
+
+        OwnedAnimal TryMerge(OwnedAnimal a)
+        {
+            if (a.Star >= 3) return null;
+            var same = Animals.Where(o => o.Def == a.Def && o.Star == a.Star).OrderByDescending(o => o.OnBoard && o.Slot >= 0).ThenByDescending(o => o.Train).ToList();
+            if (same.Count < 3) return null;
+            var keep = same[0]; keep.Star++;
+            foreach (var o in same.Skip(1).Take(2))
+            {
+                Animals.Remove(o); keep.Train = Math.Max(keep.Train, o.Train);
+                foreach (var it in o.Items) { if (keep.Items.Count < GameData.MaxItems) keep.Items.Add(it); else Bag.Add(it); }
+            }
+            var further = TryMerge(keep);
+            if (further == null) Merged?.Invoke(keep);
+            return further ?? keep;
+        }
+
+        // ---- battles ----
+        public BattleSim StartBattle() => new BattleSim(Team.Select(a => a.ToSpec()).ToList(), Enemies, TeamMods, Rng.Next());
+
+        public struct Payout { public int Base, Win, Interest, Relics; public int Total => Base + Win + Interest + Relics; }
+
+        public Payout PayoutFor(bool won) => new Payout
+        { Base = 5 + Math.Min(4, Battle / 2), Win = won ? (IsBoss ? 4 : 2) : 0, Interest = Interest, Relics = Relics.Sum(r => r.Income) };
+
+        /// <summary>Applies the result and pays out. Does not open the next shop.</summary>
+        public void FinishBattle(bool won)
+        {
+            Gold += PayoutFor(won).Total;
+            if (won) Wins++; else Hearts--;
+        }
+
+        public bool DraftDue(bool won) => won && Battle % 2 == 0;
+
+        public List<RelicDef> DraftChoices() =>
+            GameData.Relics.Where(r => !Relics.Contains(r)).OrderBy(_ => Rng.Next()).Take(3).ToList();
+
+        public void TakeRelic(RelicDef r) { Relics.Add(r); Hearts += r.Hearts; }
+
+        /// <summary>The next battle is always harder, even after a loss; only the final boss has to be beaten to move on.</summary>
+        public void NextShop(bool won)
+        {
+            if (won || Battle != GameData.FinalBattle) Battle++;
+            Enemies = EnemyGen.Make(Battle, Rng);
+            FreeRerolls = Relics.Sum(r => r.FreeRerolls);
+            if (!Frozen) RollShop();
+            else for (int i = 0; i < Offers.Length; i++) Offers[i] ??= GameData.Animals[Rng.Next(7)];
+            Frozen = false;
+        }
+    }
+}
