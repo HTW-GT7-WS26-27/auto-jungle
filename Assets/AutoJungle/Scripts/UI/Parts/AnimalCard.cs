@@ -1,13 +1,13 @@
-using System;
 using System.Linq;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace AutoJungle
 {
-    /// <summary>An animal for sale.</summary>
-    public class AnimalCard : MonoBehaviour
+    /// <summary>An animal for sale. What a click does, and whether it can be dragged out, depends on <see cref="GameController.ClickToBuy"/>.</summary>
+    public class AnimalCard : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         [SerializeField] Button button;
         [SerializeField] CanvasGroup group;
@@ -17,9 +17,18 @@ namespace AutoJungle
         [SerializeField] TraitChip tribe, role;
         [SerializeField] StarsView copies;
         [SerializeField] TooltipTrigger tip;
+        [SerializeField] HoverMotion motion;
         [Tooltip("Frame for tiers 1 to 4")] [SerializeField] Sprite[] tierFrames;
 
-        public void Init(Action buy) => button.onClick.AddListener(() => buy());
+        GameController game; int index;
+
+        public void Init(GameController g, int i) { game = g; index = i; button.onClick.AddListener(() => game.ClickOffer(index)); }
+
+        public bool Inspected { set => motion.Raised = value; }
+
+        public void OnBeginDrag(PointerEventData e) => game.DragOffer(index);
+        public void OnDrag(PointerEventData e) => game.MoveOffer(game.UI.Viewport(e), game.UI.OverShop(e));
+        public void OnEndDrag(PointerEventData e) => game.DropOffer(game.UI.Viewport(e), game.UI.OverShop(e));
 
         public void Set(AnimalDef d, RunState run, AssetCatalog catalog)
         {

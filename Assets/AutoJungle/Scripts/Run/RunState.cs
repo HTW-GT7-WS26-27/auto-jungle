@@ -81,11 +81,38 @@ namespace AutoJungle
 
         public OwnedAnimal Buy(int i)
         {
-            if (WhyNotBuy(i) != null) return null;
-            var a = new OwnedAnimal { Def = Offers[i], Slot = FreeSlot(Offers[i]) };
+            return WhyNotBuy(i) != null ? null : Add(i, FreeSlot(Offers[i]));
+        }
+
+        OwnedAnimal Add(int i, int slot)
+        {
+            var a = new OwnedAnimal { Def = Offers[i], Slot = slot };
             Gold -= a.Def.Tier; Offers[i] = null;
             Animals.Add(a);
             return TryMerge(a) ?? a;
+        }
+
+        /// <summary>Why an offer can't be bought straight into a slot, or null when it can.</summary>
+        public string WhyNotBuyInto(int i, int slot)
+        {
+            var why = WhyNotBuy(i); if (why != null || CopiesOf(Offers[i], 1) >= 2) return why;
+            if (slot >= BenchBase) return FreeBench(slot) < 0 ? "The bench is full" : null;
+            return At(slot) == null && TeamCount >= Cap ? $"Your team is full ({Cap}). Use the bench, or drop it on an animal to swap" : null;
+        }
+
+        /// <summary>Buys an offer into a slot. On the green it takes the place of whoever is there, who moves to a free one.
+        /// On the bench it takes the nearest free place.</summary>
+        public OwnedAnimal BuyInto(int i, int slot)
+        {
+            if (WhyNotBuyInto(i, slot) != null) return null;
+            if (CopiesOf(Offers[i], 1) >= 2)
+            {
+                // The third copy merges at once. It only needs a place of its own when one is free.
+                bool free = At(slot) == null && (slot >= BenchBase || TeamCount < Cap); return Add(i, free ? slot : -1);
+            }
+            if (slot >= BenchBase) slot = FreeBench(slot);
+            else { var other = At(slot); if (other != null) other.Slot = FreeSlot(other.Def); }
+            return Add(i, slot);
         }
 
         public bool BuyItem(int i)
@@ -134,6 +161,9 @@ namespace AutoJungle
             for (int b = 0; b < BenchSize; b++) if (At(BenchBase + b) == null) return BenchBase + b;
             return -1;
         }
+
+        /// <summary>The free bench place nearest to a slot, or -1.</summary>
+        int FreeBench(int near) => Enumerable.Range(BenchBase, BenchSize).Where(b => At(b) == null).OrderBy(b => Math.Abs(b - near)).DefaultIfEmpty(-1).First();
 
         /// <summary>Moves an animal, swapping with whoever is there. False when the team is full.</summary>
         public bool Move(OwnedAnimal a, int slot)

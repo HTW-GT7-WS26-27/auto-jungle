@@ -22,7 +22,7 @@ namespace AutoJungle
         {
             game = g; shownY = panel.anchoredPosition.y;
             reroll.OnClick(g.Reroll); freeze.OnClick(g.ToggleFreeze); expand.OnClick(g.Expand); fight.OnClick(g.StartBattle);
-            for (int i = 0; i < animals.Length; i++) { int n = i; animals[i].Init(() => g.BuyAnimal(n)); }
+            for (int i = 0; i < animals.Length; i++) { int n = i; animals[i].Init(g, n); }
             for (int i = 0; i < items.Length; i++) { int n = i; items[i].Init(() => g.BuyItem(n)); }
             ShowSell(null, false);
         }
@@ -43,8 +43,10 @@ namespace AutoJungle
             fight.Alt = run.TeamCount == 0;
             for (int i = 0; i < animals.Length; i++) animals[i].Set(run.Offers[i], run, game.Catalog);
             for (int i = 0; i < items.Length; i++) items[i].Set(run.ItemOffers[i], run, game.Catalog);
-            ShowSell(null, false);
+            RefreshInspected(); ShowSell(null, false);
         }
+
+        public void RefreshInspected() { for (int i = 0; i < animals.Length; i++) animals[i].Inspected = i == game.InspectedIndex; }
 
         public void ShowSell(OwnedAnimal a, bool hover)
         {

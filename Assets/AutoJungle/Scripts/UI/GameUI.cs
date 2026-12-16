@@ -42,7 +42,7 @@ namespace AutoJungle
             overlay.gameObject.SetActive(true); toast.gameObject.SetActive(true); banner.gameObject.SetActive(true); tooltip.Hide(); Hold(null);
         }
 
-        void Update() { if (HeldItem != null && Pointer.current != null) PlaceGhost(Pointer.current.position.ReadValue()); }
+        void Update() { if (ghost.gameObject.activeSelf && Pointer.current != null) PlaceGhost(Pointer.current.position.ReadValue()); }
 
         // ---- pointer ----
         static Camera EventCamera(Canvas c) => c.renderMode == RenderMode.ScreenSpaceOverlay ? null : c.worldCamera;
@@ -59,11 +59,18 @@ namespace AutoJungle
         public void PressItem(ItemDef item) { if (HeldItem == item) { Hold(null); return; } Hold(item); draggingItem = true; }
         public void ReleaseItem(PointerEventData e) { if (!draggingItem) return; draggingItem = false; game.DropItem(Viewport(e), OverShop(e)); }
         public void ClearHeld() => Hold(null);
+        /// <summary>Shows a shop animal at the pointer while it is dragged, or nothing for null.</summary>
+        public void Carry(AnimalDef d) { Hold(null); if (d != null) ShowGhost(d.Model, 1.5f); }
+        /// <summary>Something is in hand, so tooltips stay out of the way.</summary>
+        public bool Carrying => ghost.gameObject.activeSelf;
 
         void Hold(ItemDef item)
         {
-            HeldItem = item; draggingItem = false; ghost.gameObject.SetActive(item != null); hud.ShowArmed(item); if (item == null) return;
-            ghost.sprite = game.Catalog.Icon(item.Icon); if (Pointer.current != null) PlaceGhost(Pointer.current.position.ReadValue());
+            HeldItem = item; draggingItem = false; ghost.gameObject.SetActive(false); hud.ShowArmed(item); if (item != null) ShowGhost(item.Icon, 1);
+        }
+        void ShowGhost(string icon, float scale)
+        {
+            tooltip.Hide(); ghost.gameObject.SetActive(true); ghost.sprite = game.Catalog.Icon(icon); ghost.rectTransform.localScale = Vector3.one * scale; if (Pointer.current != null) PlaceGhost(Pointer.current.position.ReadValue());
         }
         void PlaceGhost(Vector2 screen) { if (RectTransformUtility.ScreenPointToLocalPointInRectangle(Root, screen, EventCam, out var p)) ghost.rectTransform.localPosition = p; }
 
@@ -73,7 +80,7 @@ namespace AutoJungle
             bool inRun = game.Run != null && game.Phase != Phase.Title; hudRoot.SetActive(inRun); overlay.gameObject.SetActive(inRun); if (!inRun) return;
             hud.Refresh(); shop.Refresh(); inspector.Refresh();
         }
-        public void RefreshInspector() => inspector.Refresh();
+        public void RefreshSelection() { inspector.Refresh(); shop.RefreshInspected(); }
         public void ShowSell(OwnedAnimal a, bool hover) => shop.ShowSell(a, hover);
         public void TickOverlay(float dt) { if (overlay.gameObject.activeSelf) overlay.Tick(dt); }
         public void AddBar(AnimalView v, bool enemy) => overlay.AddBar(v, enemy);

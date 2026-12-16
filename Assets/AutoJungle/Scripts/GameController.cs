@@ -26,6 +26,9 @@ namespace AutoJungle
         public bool Paused { get; private set; }
         public int Speed { get; private set; } = 1;
         public AnimalView Selected { get; private set; }
+        /// <summary>The shop animal shown in the inspector, or null.</summary>
+        public AnimalDef InspectedOffer => Phase == Phase.Shop && inspected >= 0 ? Run.Offers[inspected] : null;
+        public int InspectedIndex => InspectedOffer != null ? inspected : -1;
         public BattleSim Sim { get; private set; }
         public GameUI UI => ui;
         public Sfx Sfx => sfx;
@@ -39,6 +42,14 @@ namespace AutoJungle
         readonly List<AnimalView> enemies = new List<AnimalView>();
         readonly Dictionary<Unit, AnimalView> fighters = new Dictionary<Unit, AnimalView>();
         float tickDebt, endDelay; bool lastWon; AnimalView dragged; bool moved; Vector2 downAt;
+        int inspected = -1, draggedOffer = -1;
+
+        /// <summary>Player setting: a click on a shop animal buys it. Otherwise a click shows its details and dragging it out buys it.</summary>
+        public bool ClickToBuy
+        {
+            get => PlayerPrefs.GetInt("aj.clickToBuy", 0) == 1;
+            set { PlayerPrefs.SetInt("aj.clickToBuy", value ? 1 : 0); inspected = -1; UI.Refresh(); }
+        }
 
         void Start()
         {
@@ -82,12 +93,12 @@ namespace AutoJungle
             ClearAll(); Paused = false; Sfx.Ducked = false; History.Clear(); Speed = 1;
             Run = new RunState(seed); Run.Merged += OnMerged;
             UI.CloseScreen(); EnterShop(); Sfx.Play("start");
-            UI.Banner("Battle 1", "Buy a few animals, then fight");
+            UI.Banner("Battle 1", ClickToBuy ? "Buy a few animals, then fight" : "Drag a few animals onto the green, then fight");
         }
 
         void EnterShop()
         {
-            SetPhase(Phase.Shop); ClearBattle(); Sync(); SpawnEnemies(); UI.Refresh();
+            inspected = -1; SetPhase(Phase.Shop); ClearBattle(); Sync(); SpawnEnemies(); UI.Refresh();
         }
 
         AnimalView Spawn(AnimalDef d) => Instantiate(catalog.Animal(d.Model), animals);
@@ -106,7 +117,7 @@ namespace AutoJungle
         void ClearBattle() { foreach (var v in enemies) Remove(v); enemies.Clear(); fighters.Clear(); Sim = null; effects.Clear(); }
         void ClearAll()
         {
-            ClearBattle(); foreach (var v in mine.Values) Remove(v); mine.Clear(); titleCast.SetActive(false); dragged = null; Selected = null;
+            ClearBattle(); foreach (var v in mine.Values) Remove(v); mine.Clear(); titleCast.SetActive(false); dragged = null; Selected = null; inspected = -1; CancelOffer();
         }
 
         /// <summary>Makes the scene match the owned animals.</summary>
@@ -135,9 +146,46 @@ namespace AutoJungle
         {
             if (!Shopping) return;
             var why = Run.WhyNotBuy(i); if (why != null) { Deny(why); return; }
-            var a = Run.Buy(i); Sfx.Play("buy"); Changed(); UI.PopGold();
+            Bought(Run.Buy(i));
+        }
+
+        void Bought(OwnedAnimal a)
+        {
+            Sfx.Play("buy"); Changed(); UI.PopGold();
             var v = mine[a]; v.Hop(); v.Play("gesture-positive"); effects.Burst(v.Centre, Palette.Tier(a.Def.Tier)); Select(v);
         }
+
+        /// <summary>A shop animal was clicked.</summary>
+        public void ClickOffer(int i)
+        {
+            if (ClickToBuy) { BuyAnimal(i); return; }
+            if (!Shopping || Run.Offers[i] == null) return;
+            Sfx.Play("click"); Selected = null; inspected = inspected == i ? -1 : i; UI.Refresh();
+        }
+
+        // ---- dragging an animal out of the shop ----
+        public void DragOffer(int i)
+        {
+            if (!Shopping || ClickToBuy || Run.Offers[i] == null) return;
+            var why = Run.WhyNotBuy(i); if (why != null) { Deny(why); return; }
+            draggedOffer = i; Selected = null; inspected = i; Sfx.Play("pick"); UI.Refresh(); UI.Carry(Run.Offers[i]);
+        }
+
+        public void MoveOffer(Vector2 vp, bool overShop)
+        {
+            if (draggedOffer >= 0) arena.ShowMarkers(true, overShop ? -1 : Arena.SlotAt(GroundAt(vp)));
+        }
+
+        public void DropOffer(Vector2 vp, bool overShop)
+        {
+            int i = draggedOffer; if (i < 0) return;
+            CancelOffer(); if (!Shopping || overShop) return;
+            int slot = Arena.SlotAt(GroundAt(vp)); if (slot < 0) { Deny("Drop it on one of the circles to buy it"); return; }
+            var why = Run.WhyNotBuyInto(i, slot); if (why != null) { Deny(why); return; }
+            Bought(Run.BuyInto(i, slot));
+        }
+
+        void CancelOffer() { if (draggedOffer < 0) return; draggedOffer = -1; arena.ShowMarkers(false, -1); UI.Carry(null); }
 
         void OnMerged(OwnedAnimal a)
         {
@@ -152,7 +200,7 @@ namespace AutoJungle
             Sfx.Play("buy"); UI.Refresh(); UI.PopGold();
         }
 
-        public void Reroll() { if (!Shopping) return; if (Run.Reroll()) { Sfx.Play("reroll"); UI.Refresh(); UI.PopGold(); } else Deny("Not enough gold"); }
+        public void Reroll() { if (!Shopping) return; CancelOffer(); if (Run.Reroll()) { inspected = -1; Sfx.Play("reroll"); UI.Refresh(); UI.PopGold(); } else Deny("Not enough gold"); }
         public void ToggleFreeze() { if (!Shopping) return; Run.Frozen = !Run.Frozen; Sfx.Play("freeze"); UI.Refresh(); }
         public void Expand()
         {
@@ -171,7 +219,7 @@ namespace AutoJungle
         public void SellSelected() { if (Shopping && Selected && Selected.Owned != null) Sell(Selected); }
         void Sell(AnimalView v) { effects.Burst(v.Centre, Palette.Gold, 14); Run.Sell(v.Owned); Sfx.Play("sell"); Changed(); UI.PopGold(); }
 
-        void Select(AnimalView v) { Selected = v; UI.RefreshInspector(); }
+        void Select(AnimalView v) { Selected = v; inspected = -1; UI.RefreshSelection(); }
 
         // ---- pointer on the scene ----
         AnimalView PickAt(Vector2 vp)
@@ -229,7 +277,7 @@ namespace AutoJungle
             var item = UI.HeldItem; UI.ClearHeld();
             if (!v || v.Owned == null) return;
             if (!Run.Equip(item, v.Owned)) { Deny("That animal already holds two items"); return; }
-            Sfx.Play("equip"); Selected = v; Changed(); v.Pop(.35f); effects.Burst(v.Centre, Palette.Blue, 14);
+            Sfx.Play("equip"); Selected = v; inspected = -1; Changed(); v.Pop(.35f); effects.Burst(v.Centre, Palette.Blue, 14);
         }
 
         // ---- battle ----
@@ -237,7 +285,7 @@ namespace AutoJungle
         {
             if (!Shopping) return;
             if (Run.TeamCount == 0) { Deny("Put at least one animal on the green"); return; }
-            UI.ClearHeld(); if (dragged) { dragged.Dragging = false; dragged = null; } Sync();
+            CancelOffer(); UI.ClearHeld(); if (dragged) { dragged.Dragging = false; dragged = null; } Sync();
             Sim = Run.StartBattle(); tickDebt = 0; endDelay = 0; fighters.Clear();
             foreach (var u in Sim.Units)
             {
@@ -364,7 +412,7 @@ namespace AutoJungle
         public void TogglePause()
         {
             if (Phase != Phase.Shop && Phase != Phase.Battle) return;
-            Paused = !Paused; Sfx.Ducked = Paused; Sfx.Play(Paused ? "pause" : "resume"); ApplyTime();
+            CancelOffer(); Paused = !Paused; Sfx.Ducked = Paused; Sfx.Play(Paused ? "pause" : "resume"); ApplyTime();
             if (Paused) UI.ShowPause(); else UI.CloseScreen();
         }
     }

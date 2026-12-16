@@ -1232,7 +1232,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: <b>Buy animals</b> with gold. Each has a tribe and a role; field two or more different animals that share one to switch on its synergy.
+  m_text: <b>Buy animals</b> by dragging them out of the shop. Click one to read about it first. The menu has a setting to buy with a click instead. Each animal has a tribe and a role; field two or more different animals that share one to switch on its synergy.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

@@ -11,6 +11,9 @@ namespace AutoJungle
         [SerializeField] float hoverScale = 1.04f, pressScale = .97f, hoverLift;
         bool over, down, selected; Vector2 rest; float lift;
 
+        /// <summary>Keeps the element lifted, to mark it as the chosen one.</summary>
+        public bool Raised { get; set; }
+
         void Awake() => rest = target.anchoredPosition;
         void OnDisable() { over = down = selected = false; lift = 0; target.localScale = Vector3.one; if (hoverLift != 0) target.anchoredPosition = rest; }
 
@@ -26,7 +29,7 @@ namespace AutoJungle
             float k = 1 - Mathf.Exp(-25 * Time.unscaledDeltaTime), scale = down ? pressScale : over || selected ? hoverScale : 1;
             target.localScale = Vector3.one * Mathf.Lerp(target.localScale.x, scale, k);
             if (hoverLift == 0) return;
-            lift = Mathf.Lerp(lift, over ? hoverLift : 0, k); target.anchoredPosition = rest + Vector2.up * lift;
+            lift = Mathf.Lerp(lift, over || Raised ? hoverLift : 0, k); target.anchoredPosition = rest + Vector2.up * lift;
         }
     }
 }

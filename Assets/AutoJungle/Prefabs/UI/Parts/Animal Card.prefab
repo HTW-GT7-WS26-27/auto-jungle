@@ -704,6 +704,7 @@ MonoBehaviour:
   role: {fileID: 5892487421442157298}
   copies: {fileID: 6689502336281405453}
   tip: {fileID: 8672646664918328982}
+  motion: {fileID: 6343370905521786822}
   tierFrames:
   - {fileID: 21300000, guid: c075188f9175d7ef68086d0e623f3e0c, type: 3}
   - {fileID: 21300000, guid: a450e25b06d19a069a20d3f79c6199b6, type: 3}

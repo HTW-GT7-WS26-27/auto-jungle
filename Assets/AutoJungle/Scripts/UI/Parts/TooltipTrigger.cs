@@ -11,8 +11,9 @@ namespace AutoJungle
 
         public void Set(string newTitle, string newBody) { title = newTitle; body = newBody; }
 
-        Tooltip Tip => GetComponentInParent<GameUI>(true)?.Tooltip;
-        public void OnPointerEnter(PointerEventData e) => Tip.Show((RectTransform)transform, title, body);
+        GameUI UI => GetComponentInParent<GameUI>(true);
+        Tooltip Tip => UI?.Tooltip;
+        public void OnPointerEnter(PointerEventData e) { if (!UI.Carrying) Tip.Show((RectTransform)transform, title, body); }
         public void OnPointerExit(PointerEventData e) => Tip.Hide(transform);
         void OnDisable() { var t = Tip; if (t) t.Hide(transform); }
     }
