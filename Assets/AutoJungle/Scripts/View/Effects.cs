@@ -7,41 +7,13 @@ namespace AutoJungle
     public class Effects : MonoBehaviour
     {
         class Ring { public SpriteRenderer R; public float T = 1, Life, Size; public Color C; }
-        class Ball { public Transform T; public string Model; public Vector3 From; public AnimalView To; public float Age, Life = -1, Arc; }
+        class Ball { public Transform T; public GameObject Prefab; public Vector3 From; public AnimalView To; public float Age, Life = -1, Arc; }
 
-        static Sprite disc, ring;
-        public static Sprite DiscSprite => disc ? disc : disc = MakeSprite(r => Mathf.Clamp01((1 - r) * 12));
-        public static Sprite RingSprite => ring ? ring : ring = MakeSprite(r => r > 1 ? 0 : Mathf.Max(.18f * r, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.8f, .94f, r))) * Mathf.Clamp01((1 - r) * 25));
-
-        AssetCatalog catalog; ParticleSystem burst;
+        [SerializeField] ParticleSystem burst;
+        [SerializeField] SpriteRenderer ringPrefab;
+        [SerializeField] GameObject blueBall, greenBall, redBall;
         readonly List<Ring> rings = new List<Ring>();
         readonly List<Ball> balls = new List<Ball>();
-
-        static Sprite MakeSprite(System.Func<float, float> alpha)
-        {
-            const int n = 128;
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            var px = new Color[n * n];
-            for (int i = 0; i < px.Length; i++)
-            {
-                float x = (i % n + .5f) / n * 2 - 1, y = (i / n + .5f) / n * 2 - 1;
-                px[i] = new Color(1, 1, 1, alpha(Mathf.Sqrt(x * x + y * y)));
-            }
-            t.SetPixels(px); t.Apply();
-            return Sprite.Create(t, new Rect(0, 0, n, n), Vector2.one * .5f, n);
-        }
-
-        public void Init(AssetCatalog c)
-        {
-            catalog = c;
-            burst = new GameObject("Burst").AddComponent<ParticleSystem>(); burst.transform.SetParent(transform, false);
-            burst.Stop();
-            var main = burst.main; main.simulationSpace = ParticleSystemSimulationSpace.World; main.gravityModifier = 1.1f; main.maxParticles = 600; main.loop = false; main.playOnAwake = false;
-            var em = burst.emission; em.enabled = false;
-            var sz = burst.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.EaseInOut(0, 1, 1, 0));
-            var pr = burst.GetComponent<ParticleSystemRenderer>();
-            pr.sharedMaterial = new Material(catalog.SpriteMaterial) { mainTexture = DiscSprite.texture };
-        }
 
         public void Burst(Vector3 at, Color color, int count = 10, float speed = 3.2f, float size = .24f, float life = .55f)
         {
@@ -66,19 +38,16 @@ namespace AutoJungle
         {
             var r = rings.Find(x => x.T >= 1);
             if (r == null)
-            {
-                r = new Ring { R = new GameObject("Ring").AddComponent<SpriteRenderer>() };
-                r.R.transform.SetParent(transform, false); r.R.transform.rotation = Quaternion.Euler(90, 0, 0);
-                r.R.sprite = RingSprite; r.R.sharedMaterial = catalog.SpriteMaterial; rings.Add(r);
-            }
+            { r = new Ring { R = Instantiate(ringPrefab, transform) }; rings.Add(r); }
             r.T = 0; r.Life = life; r.Size = radius * 2; r.C = color; r.R.gameObject.SetActive(true);
             at.y = .16f; r.R.transform.position = at; r.R.transform.localScale = Vector3.zero;
         }
 
-        public void Shoot(Vector3 from, AnimalView to, float life, string model)
+        public void Shoot(Vector3 from, AnimalView to, float life, bool enemy, bool mystic)
         {
-            var b = balls.Find(x => x.Life < 0 && x.Model == model);
-            if (b == null) { b = new Ball { Model = model, T = Instantiate(catalog.Model(model), transform).transform }; b.T.localScale = Vector3.one * 2.6f; balls.Add(b); }
+            var prefab = enemy ? redBall : mystic ? greenBall : blueBall;
+            var b = balls.Find(x => x.Life < 0 && x.Prefab == prefab);
+            if (b == null) { b = new Ball { Prefab = prefab, T = Instantiate(prefab, transform).transform }; balls.Add(b); }
             b.From = from; b.To = to; b.Age = 0; b.Life = Mathf.Max(.05f, life); b.Arc = .25f + life; b.T.position = from; b.T.gameObject.SetActive(true);
         }
 

@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.UIElements;
 
 namespace AutoJungle
 {
@@ -13,8 +12,14 @@ namespace AutoJungle
     {
         [SerializeField] AssetCatalog catalog;
         [SerializeField] Camera cam;
+        [SerializeField] CameraRig rig;
         [SerializeField] Light sun;
-        [SerializeField] UIDocument document;
+        [SerializeField] GameUI ui;
+        [SerializeField] Sfx sfx;
+        [SerializeField] Effects effects;
+        [SerializeField] Arena arena;
+        [Tooltip("Animals are placed under this")] [SerializeField] Transform animals;
+        [Tooltip("The dancers on the title screen")] [SerializeField] GameObject titleCast;
 
         public RunState Run { get; private set; }
         public Phase Phase { get; private set; }
@@ -22,32 +27,24 @@ namespace AutoJungle
         public int Speed { get; private set; } = 1;
         public AnimalView Selected { get; private set; }
         public BattleSim Sim { get; private set; }
-        public GameUI UI { get; private set; }
-        public Sfx Sfx { get; private set; }
-        public IconStudio Icons { get; private set; }
+        public GameUI UI => ui;
+        public Sfx Sfx => sfx;
+        public AssetCatalog Catalog => catalog;
         public Camera Cam => cam;
         /// <summary>Win or loss of each battle fought, oldest first.</summary>
         public readonly List<bool> History = new List<bool>();
 
-        Arena arena; Effects effects; CameraRig rig; Material sky;
+        Material sky;
         readonly Dictionary<OwnedAnimal, AnimalView> mine = new Dictionary<OwnedAnimal, AnimalView>();
-        readonly List<AnimalView> enemies = new List<AnimalView>(), cast = new List<AnimalView>();
+        readonly List<AnimalView> enemies = new List<AnimalView>();
         readonly Dictionary<Unit, AnimalView> fighters = new Dictionary<Unit, AnimalView>();
         float tickDebt, endDelay; bool lastWon; AnimalView dragged; bool moved; Vector2 downAt;
 
-        T Child<T>() where T : Component { var c = new GameObject(typeof(T).Name).AddComponent<T>(); c.transform.SetParent(transform, false); return c; }
-
         void Start()
         {
-            Sfx = Child<Sfx>(); Sfx.Init(catalog);
-            Icons = Child<IconStudio>(); Icons.Init(catalog);
-            effects = Child<Effects>(); effects.Init(catalog);
-            arena = Child<Arena>(); arena.Init(catalog);
-            rig = Child<CameraRig>(); rig.Init(cam);
-            sky = new Material(catalog.SkyMaterial); RenderSettings.skybox = sky;
-            UI = new GameUI(this, document.rootVisualElement);
-            if (Run == null) ToTitle();
-            rig.Snap();
+            // A copy, so that changing the sky leaves the material asset alone.
+            sky = new Material(RenderSettings.skybox); RenderSettings.skybox = sky;
+            ui.Init(); ToTitle(); rig.Snap();
         }
 
         void OnDestroy() => Time.timeScale = 1;
@@ -75,12 +72,7 @@ namespace AutoJungle
         public void ToTitle()
         {
             ClearAll(); Run = null; Paused = false; Sfx.Ducked = false; SetPhase(Phase.Title);
-            string[] show = { "lion", "panda", "fox", "penguin", "bunny", "bee", "elephant", "pig" };
-            for (int i = 0; i < show.Length; i++)
-            {
-                var v = AnimalView.Create(catalog, GameData.Find(show[i]), transform); float a = i * Mathf.PI * 2 / show.Length;
-                v.SetSize(2, false); v.Target = new Vector3(Mathf.Sin(a) * 3.4f, Arena.Floor, -Mathf.Cos(a) * 3f); v.Facing = new Vector3(v.Target.x * .3f, 0, -1); v.Snap(); v.Play("dance"); cast.Add(v);
-            }
+            titleCast.SetActive(true);
             UI.Refresh(); UI.ShowTitle(PlayerPrefs.GetInt("aj.best", 0));
         }
 
@@ -98,11 +90,13 @@ namespace AutoJungle
             SetPhase(Phase.Shop); ClearBattle(); Sync(); SpawnEnemies(); UI.Refresh();
         }
 
+        AnimalView Spawn(AnimalDef d) => Instantiate(catalog.Animal(d.Model), animals);
+
         void SpawnEnemies()
         {
             foreach (var e in Run.Enemies)
             {
-                var v = AnimalView.Create(catalog, e.Def, transform); v.Spec = e; v.SetSize(e.Star, e.Boss); v.AddBubble(catalog.SpriteMaterial);
+                var v = Spawn(e.Def); v.Spec = e; v.SetSize(e.Star, e.Boss);
                 var p = BattleSim.CellPos(e.Cell, 1); v.Target = new Vector3(p.x, Arena.Floor, p.y); v.Facing = Vector3.back; v.Snap(); v.Pop(-.6f);
                 enemies.Add(v); UI.AddBar(v, true);
             }
@@ -112,7 +106,7 @@ namespace AutoJungle
         void ClearBattle() { foreach (var v in enemies) Remove(v); enemies.Clear(); fighters.Clear(); Sim = null; effects.Clear(); }
         void ClearAll()
         {
-            ClearBattle(); foreach (var v in mine.Values) Remove(v); mine.Clear(); foreach (var v in cast) Destroy(v.gameObject); cast.Clear(); dragged = null; Selected = null;
+            ClearBattle(); foreach (var v in mine.Values) Remove(v); mine.Clear(); titleCast.SetActive(false); dragged = null; Selected = null;
         }
 
         /// <summary>Makes the scene match the owned animals.</summary>
@@ -124,7 +118,7 @@ namespace AutoJungle
                 if (!mine.TryGetValue(a, out var v) || v.Gone)
                 {
                     if (v) Remove(v);
-                    v = AnimalView.Create(catalog, a.Def, transform); v.Owned = a; v.AddBubble(catalog.SpriteMaterial);
+                    v = Spawn(a.Def); v.Owned = a;
                     v.Target = Arena.SlotPos(a.Slot); v.Snap(); v.Pop(-.5f); mine[a] = v; UI.AddBar(v, false);
                 }
                 v.Spec = a.ToSpec(); v.Unit = null; v.SetSize(a.Star, false); v.Facing = Vector3.forward; v.Play("idle");
@@ -148,7 +142,7 @@ namespace AutoJungle
         void OnMerged(OwnedAnimal a)
         {
             Sync(); var v = mine[a]; Sfx.Play("merge"); v.Pop(.6f); effects.Confetti(v.Centre); effects.Shockwave(v.transform.position, 2.4f, Palette.Gold, .6f);
-            UI.Banner(a.Def.Name, a.Star == 3 ? "Reached three stars!" : "Reached two stars!", 1200);
+            UI.Banner(a.Def.Name, a.Star == 3 ? "Reached three stars!" : "Reached two stars!", 1.2f);
         }
 
         public void BuyItem(int i)
@@ -214,12 +208,6 @@ namespace AutoJungle
 
         public void WorldUp(Vector2 vp, bool overShop)
         {
-            if (UI.EndItemDrag())
-            {
-                var over = PickAt(vp);
-                if (over && over.Owned != null && !overShop) GiveHeld(over);
-                return;
-            }
             if (!dragged) return;
             var v = dragged; dragged = null; v.Dragging = false; arena.ShowMarkers(false, -1); UI.ShowSell(null, false);
             if (!moved || Phase != Phase.Shop) return;
@@ -228,6 +216,12 @@ namespace AutoJungle
             if (slot >= 0 && !Run.Move(v.Owned, slot)) Deny($"Your team is full ({Run.Cap}). Buy a team slot or swap");
             else if (slot >= 0) { Sfx.Play("place"); v.Pop(-.25f); }
             Changed();
+        }
+
+        /// <summary>A dragged item was let go. Over nothing, it stays in hand so the next click can place it.</summary>
+        public void DropItem(Vector2 vp, bool overShop)
+        {
+            var over = PickAt(vp); if (over && over.Owned != null && !overShop) GiveHeld(over);
         }
 
         void GiveHeld(AnimalView v)
@@ -251,7 +245,7 @@ namespace AutoJungle
                 v.Unit = u; fighters[u] = v;
             }
             Selected = null; SetPhase(Phase.Battle); Sfx.Play(Run.IsBoss ? "boss" : "fight"); UI.Refresh();
-            UI.Banner(Run.IsBoss ? EnemyGen.BossName(Run.Battle) : $"Battle {Run.Battle}", "Fight!", 900);
+            UI.Banner(Run.IsBoss ? EnemyGen.BossName(Run.Battle) : $"Battle {Run.Battle}", "Fight!", .9f);
         }
 
         public void SetSpeed(int s) { Speed = s; ApplyTime(); UI.Refresh(); }
@@ -299,7 +293,7 @@ namespace AutoJungle
                 case Ev.Attack:
                     var dir = dst.transform.position - src.transform.position; dir.y = 0;
                     src.Lunge(e.Src.Def.Melee ? dir : dir * .3f);
-                    if (!e.Src.Def.Melee) { effects.Shoot(src.Centre, dst, e.Value, e.Src.Side == 1 ? "ball-red" : e.Src.Def.Role == Role.Mystic ? "ball-green" : "ball-blue"); Sfx.Play("shoot"); }
+                    if (!e.Src.Def.Melee) { effects.Shoot(src.Centre, dst, e.Value, e.Src.Side == 1, e.Src.Def.Role == Role.Mystic); Sfx.Play("shoot"); }
                     break;
                 case Ev.Damage:
                     dst.Flash(Color.white, e.Crit || e.Ability ? 1 : .6f); dst.Pop(e.Crit || e.Ability ? -.3f : -.14f);
@@ -326,7 +320,7 @@ namespace AutoJungle
         {
             lastWon = Sim.Winner == 0; endDelay = 1.9f; Speed = Mathf.Min(Speed, 4); Time.timeScale = 1;
             foreach (var (u, v) in fighters) if (u.Alive) v.Play("dance");
-            Sfx.Play(lastWon ? "win" : "lose"); UI.Banner(lastWon ? "Victory!" : "Defeat", "", 1500);
+            Sfx.Play(lastWon ? "win" : "lose"); UI.Banner(lastWon ? "Victory!" : "Defeat", "", 1.5f);
             if (lastWon) { effects.Confetti(new Vector3(-2, 1, 0)); effects.Confetti(new Vector3(2, 1, 0)); }
         }
 
@@ -364,7 +358,7 @@ namespace AutoJungle
         void NextShop()
         {
             Run.NextShop(lastWon); UI.CloseScreen(); EnterShop();
-            UI.Banner(Run.IsBoss ? "Boss ahead" : $"Battle {Run.Battle}", Run.IsBoss ? EnemyGen.BossName(Run.Battle) : "Shop time", 1000);
+            UI.Banner(Run.IsBoss ? "Boss ahead" : $"Battle {Run.Battle}", Run.IsBoss ? EnemyGen.BossName(Run.Battle) : "Shop time", 1);
         }
 
         public void TogglePause()

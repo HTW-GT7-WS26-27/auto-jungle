@@ -1,0 +1,36 @@
+using System;
+using System.Linq;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace AutoJungle
+{
+    /// <summary>An animal for sale.</summary>
+    public class AnimalCard : MonoBehaviour
+    {
+        [SerializeField] Button button;
+        [SerializeField] CanvasGroup group;
+        [SerializeField] Image frame, picture;
+        [SerializeField] GameObject content, ownedGlow;
+        [SerializeField] TMP_Text animalName, ability, cost;
+        [SerializeField] TraitChip tribe, role;
+        [SerializeField] StarsView copies;
+        [SerializeField] TooltipTrigger tip;
+        [Tooltip("Frame for tiers 1 to 4")] [SerializeField] Sprite[] tierFrames;
+
+        public void Init(Action buy) => button.onClick.AddListener(() => buy());
+
+        public void Set(AnimalDef d, RunState run, AssetCatalog catalog)
+        {
+            bool sold = d == null; content.SetActive(!sold); button.interactable = !sold; tip.enabled = !sold;
+            group.alpha = sold ? .25f : run.Gold < d.Tier ? .62f : 1; if (sold) return;
+            int copiesOwned = run.CopiesOf(d, 1); bool owned = run.Animals.Any(a => a.Def == d);
+            frame.sprite = tierFrames[d.Tier - 1]; picture.sprite = catalog.Icon(d.Model); ownedGlow.SetActive(owned);
+            animalName.text = d.Name; ability.text = d.AbilityName; cost.text = d.Tier.ToString();
+            tribe.Set(GameData.TraitIndex(d.Tribe)); role.Set(GameData.TraitIndex(d.Role)); copies.gameObject.SetActive(copiesOwned > 0); copies.Set(Mathf.Min(copiesOwned, 2));
+            tip.Set($"{d.Name}: {d.AbilityName}", d.AbilityText + (copiesOwned == 2 ? "\n<color=#FFCC00>Buying this completes a star upgrade.</color>"
+                : owned ? "\n<color=#FFCC00>You own this one. Three copies merge into a stronger animal.</color>" : ""));
+        }
+    }
+}

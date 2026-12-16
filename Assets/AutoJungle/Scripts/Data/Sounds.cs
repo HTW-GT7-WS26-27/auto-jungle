@@ -10,7 +10,7 @@ namespace AutoJungle
         public Cue(float volume, float vary, bool jingle, params string[] clips) { Clips = clips; Volume = volume; Vary = vary; Jingle = jingle; }
     }
 
-    /// <summary>Which Kenney clips the game uses, by file name. After a change here run AutoJungle > Rebuild Catalog.</summary>
+    /// <summary>Which Kenney clips the game uses, by file name. After a change here run AutoJungle > Update Content.</summary>
     public static class Sounds
     {
         static Cue One(float volume, params string[] clips) => new Cue(volume, .06f, false, clips);

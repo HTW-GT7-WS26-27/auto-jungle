@@ -3,7 +3,7 @@ using UnityEngine;
 namespace AutoJungle
 {
     /// <summary>Art bible: "Toy animals on a floating mini-golf island under a soft daytime sky. Chunky, rounded, sunny."
-    /// Colours are sampled from the Kenney packs. UI colours live in Game.uss and must match.</summary>
+    /// Colours are sampled from the Kenney packs. UI colours are set on the prefabs in Prefabs/UI.</summary>
     public static class Palette
     {
         public static Color Hex(uint h, float a = 1) => new Color(((h >> 16) & 255) / 255f, ((h >> 8) & 255) / 255f, (h & 255) / 255f, a);
