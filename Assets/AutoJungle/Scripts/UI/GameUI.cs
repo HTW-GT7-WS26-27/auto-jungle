@@ -53,7 +53,7 @@ namespace AutoJungle
             // shop
             shop = Box("panel", "shop"); hud.Add(shop);
             var side = Box("shop__side"); shop.Add(side);
-            reroll = Btn("", game.Reroll, "btn--gold"); freeze = Btn("", game.ToggleFreeze); expand = Btn("", game.Expand, "btn--green");
+            reroll = Btn("", game.Reroll, "btn--gold", "btn--reroll"); var again = Box("btn__icon"); again.pickingMode = PickingMode.Ignore; reroll.Add(again); freeze = Btn("", game.ToggleFreeze); expand = Btn("", game.Expand, "btn--green");
             side.Add(reroll); side.Add(freeze); side.Add(expand);
             Tip(reroll, () => ("Reroll", "Replace everything in the shop with new offers. Shortcut: R"));
             Tip(freeze, () => ("Freeze", "Keep these offers for the next shop."));
@@ -84,7 +84,7 @@ namespace AutoJungle
         Button Btn(string s, Action a, params string[] cls)
         {
             var b = new Button { text = s }; b.RemoveFromClassList(Button.ussClassName); b.AddToClassList("btn"); foreach (var c in cls) b.AddToClassList(c);
-            b.clicked += () => { game.Sfx.Play("click", .6f); a(); }; return b;
+            b.clicked += () => { game.Sfx.Play("click"); a(); }; return b;
         }
         static void Show(VisualElement v, bool on) => v.EnableInClassList("hidden", !on);
         static string Hex(Color c) => "#" + ColorUtility.ToHtmlStringRGB(c);
@@ -92,6 +92,8 @@ namespace AutoJungle
         Vector2 ToPanel(Vector3 at) { var v = game.Cam.WorldToViewportPoint(at); return new Vector2(v.x * root.layout.width, (1 - v.y) * root.layout.height); }
         bool OverShop(Vector2 p) => game.Phase == Phase.Shop && shop.worldBound.Contains(p);
         VisualElement Pic(string icon, params string[] cls) { var v = Box(cls); v.pickingMode = PickingMode.Ignore; v.style.backgroundImage = Background.FromRenderTexture((RenderTexture)game.Icons.Get(icon)); return v; }
+        /// <summary>A model picture inside a UI pack frame.</summary>
+        VisualElement Framed(string icon, params string[] cls) { var v = Box(cls); v.Add(Pic(icon, "pic")); return v; }
         static Label Chip(int trait) { var l = Text(GameData.Traits[trait].Name, "chip"); l.style.backgroundColor = Palette.Trait(trait); return l; }
         static VisualElement Stars(int n, float size) { var r = Box("row"); for (int i = 0; i < n; i++) r.Add(new Glyph(Glyph.Kind.Star, Palette.Gold, size)); r.pickingMode = PickingMode.Ignore; return r; }
 
@@ -136,7 +138,7 @@ namespace AutoJungle
                 track.Add(p);
             }
             relicRow.Clear();
-            foreach (var r in run.Relics) { var v = Pic(r.Icon, "relic"); v.pickingMode = PickingMode.Position; Tip(v, () => (r.Name, r.Description)); relicRow.Add(v); }
+            foreach (var r in run.Relics) { var v = Framed(r.Icon, "relic"); Tip(v, () => (r.Name, r.Description)); relicRow.Add(v); }
 
             RefreshTraits(); RefreshInspector();
             shop.EnableInClassList("shop--away", !shopping);
@@ -158,7 +160,7 @@ namespace AutoJungle
                 var row = Box("trait"); if (lv >= 0) row.AddToClassList("trait--on");
                 var c = Text(n.ToString(), "trait__count"); c.style.backgroundColor = lv >= 0 ? Palette.Trait(t) : Palette.Hex(0x56528A); row.Add(c);
                 var col = Box("trait__text"); col.pickingMode = PickingMode.Ignore; col.Add(Text(def.Name));
-                col.Add(Text(string.Join(" / ", def.Steps.Select((s, i) => i == lv ? $"<color=#FFCB3D>{s}</color>" : s.ToString())), "trait__steps")); row.Add(col);
+                col.Add(Text(string.Join(" / ", def.Steps.Select((s, i) => i == lv ? $"<color=#FFCC00>{s}</color>" : s.ToString())), "trait__steps")); row.Add(col);
                 Tip(row, () => (def.Name, TraitText(t, lv))); traits.Add(row);
             }
         }
@@ -167,14 +169,14 @@ namespace AutoJungle
         {
             var def = GameData.Traits[t];
             string who = def.TeamWide ? "Whole team" : def.Name + " animals";
-            var lines = def.Steps.Select((s, i) => (i == lv ? "<color=#FFCB3D>" : "<color=#DCD8F2>") + $"{s} different: {def.Bonus[i].Describe()}</color>");
+            var lines = def.Steps.Select((s, i) => (i == lv ? "<color=#FFCC00>" : "<color=#DCD8F2>") + $"{s} different: {def.Bonus[i].Describe()}</color>");
             var members = GameData.Animals.Where(a => GameData.TraitIndex(a.Tribe) == t || GameData.TraitIndex(a.Role) == t).Select(a => a.Name);
             return $"{who}\n{string.Join("\n", lines)}\n\n{string.Join(", ", members)}";
         }
 
         VisualElement BagItem(ItemDef it)
         {
-            var v = Pic(it.Icon, "item"); v.pickingMode = PickingMode.Position; if (it == heldItem) v.AddToClassList("item--armed");
+            var v = Framed(it.Icon, "item"); if (it == heldItem) v.AddToClassList("item--armed");
             Tip(v, () => (it.Name, it.Mods.Describe() + ".\nDrag it onto an animal, or click it and then click one."));
             v.RegisterCallback<PointerDownEvent>(e =>
             {
@@ -199,12 +201,12 @@ namespace AutoJungle
         void RefreshShop()
         {
             var run = game.Run;
-            reroll.text = run.FreeRerolls > 0 ? $"Reroll (free x{run.FreeRerolls})" : $"Reroll ({RunState.RerollCost}g)";
+            reroll.text = run.FreeRerolls > 0 ? $"Free reroll x{run.FreeRerolls}" : $"Reroll ({RunState.RerollCost}g)";
             reroll.EnableInClassList("btn--off", run.FreeRerolls == 0 && run.Gold < RunState.RerollCost);
             freeze.text = run.Frozen ? "Unfreeze" : "Freeze";
             expand.text = run.CapCost < 0 ? "Team at max" : $"Team slot ({run.CapCost}g)";
             expand.EnableInClassList("btn--off", run.CapCost < 0 || run.Gold < run.CapCost);
-            teamCount.text = $"Team {run.TeamCount}/{run.Cap}"; teamCount.style.color = run.TeamCount < run.Cap ? Palette.Hex(0xBC3236) : Palette.Ink;
+            teamCount.text = $"Team {run.TeamCount}/{run.Cap}"; teamCount.style.color = run.TeamCount < run.Cap ? Palette.Hex(0xB00E2A) : Palette.Ink;
             fight.EnableInClassList("btn--off", run.TeamCount == 0);
             cards.Clear();
             for (int i = 0; i < run.Offers.Length; i++) cards.Add(AnimalCard(i));
@@ -218,14 +220,14 @@ namespace AutoJungle
         {
             var run = game.Run; var d = run.Offers[i]; var card = Box("card");
             if (d == null) { card.AddToClassList("card--sold"); card.pickingMode = PickingMode.Ignore; return card; }
-            foreach (var s in new Action<StyleColor>[] { c => card.style.borderTopColor = c, c => card.style.borderBottomColor = c, c => card.style.borderLeftColor = c, c => card.style.borderRightColor = c }) s(Palette.Tier(d.Tier));
+            card.AddToClassList("card--tier" + d.Tier);
             card.EnableInClassList("card--poor", run.Gold < d.Tier);
             int own = run.CopiesOf(d, 1), any = run.Animals.Count(a => a.Def == d); card.EnableInClassList("card--match", any > 0);
             card.Add(Pic(d.Model, "card__pic")); card.Add(Text(d.Name, "card__name"));
             var chips = Box("row"); chips.pickingMode = PickingMode.Ignore; chips.Add(Chip(GameData.TraitIndex(d.Tribe))); chips.Add(Chip(GameData.TraitIndex(d.Role))); card.Add(chips);
             card.Add(Text(d.AbilityName, "small", "soft")); card.Add(Cost(d.Tier));
             if (own > 0) { var s = Stars(Mathf.Min(own, 2), 22); s.AddToClassList("card__own"); card.Add(s); }
-            Tip(card, () => ($"{d.Name}: {d.AbilityName}", d.AbilityText + (own == 2 ? "\n<color=#FFCB3D>Buying this completes a star upgrade.</color>" : any > 0 ? "\n<color=#FFCB3D>You own this one. Three copies merge into a stronger animal.</color>" : "")));
+            Tip(card, () => ($"{d.Name}: {d.AbilityName}", d.AbilityText + (own == 2 ? "\n<color=#FFCC00>Buying this completes a star upgrade.</color>" : any > 0 ? "\n<color=#FFCC00>You own this one. Three copies merge into a stronger animal.</color>" : "")));
             card.RegisterCallback<ClickEvent>(_ => game.BuyAnimal(i));
             return card;
         }
@@ -244,14 +246,14 @@ namespace AutoJungle
         public void ShowSell(OwnedAnimal a, bool hover)
         {
             Show(sellZone, a != null); if (a == null) return;
-            sellText.text = $"Drop here to sell {a.Def.Name} for {game.Run.SellValue(a)} gold"; sellZone.style.opacity = hover ? 1 : .86f;
+            sellText.text = $"Drop here to sell {a.Def.Name} for {game.Run.SellValue(a)} gold"; sellZone.style.opacity = hover ? 1 : .94f;
         }
 
         public void RefreshInspector()
         {
             var v = game.Selected; Show(inspector, v != null && v.Spec != null); if (v == null || v.Spec == null) return;
             inspector.Clear(); var run = game.Run; var s = v.Spec; var own = v.Owned; var d = s.Def;
-            var head = Box("row"); inspector.Add(head); head.Add(Pic(d.Model, "inspector__pic"));
+            var head = Box("row"); inspector.Add(head); head.Add(Framed(d.Model, "inspector__pic"));
             var col = Box(); head.Add(col); col.Add(Text(s.Boss ? EnemyGen.BossName(run.Battle) : d.Name, "h2")); col.Add(Stars(s.Star, 28));
             var chips = Box("row"); chips.Add(Chip(GameData.TraitIndex(d.Tribe))); chips.Add(Chip(GameData.TraitIndex(d.Role))); col.Add(chips);
 
@@ -267,7 +269,7 @@ namespace AutoJungle
             for (int i = 0; i < (own != null ? GameData.MaxItems : s.Items.Count); i++)
             {
                 if (i >= s.Items.Count) { var e = Box("item"); e.style.opacity = .5f; Tip(e, () => ("Empty item slot", "Drag an item here from your bag, onto the animal.")); items.Add(e); continue; }
-                var it = s.Items[i]; var pic = Pic(it.Icon, "item"); pic.pickingMode = PickingMode.Position; Tip(pic, () => (it.Name, it.Mods.Describe())); items.Add(pic);
+                var it = s.Items[i]; var pic = Framed(it.Icon, "item"); Tip(pic, () => (it.Name, it.Mods.Describe())); items.Add(pic);
             }
             if (own == null || game.Phase != Phase.Shop) return;
             int cost = run.TrainCost(own);

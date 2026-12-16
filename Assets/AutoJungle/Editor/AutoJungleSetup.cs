@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -36,6 +37,24 @@ namespace AutoJungle.EditorTools
             Debug.Log($"AutoJungle: imported {stale.Length} pack models.");
         }
 
+        static readonly string[] SoundPacks = { "Assets/Packs/kenney_interface-sounds", "Assets/Packs/kenney_impact-sounds", "Assets/Packs/kenney_music-jingles" };
+        static System.Collections.Generic.List<AudioClip> FindSounds()
+        {
+            var byName = AssetDatabase.FindAssets("t:AudioClip", SoundPacks).Select(AssetDatabase.GUIDToAssetPath).ToDictionary(Path.GetFileNameWithoutExtension);
+            return Sounds.All.Values.SelectMany(c => c.Clips).Distinct().Where(n => { bool ok = byName.ContainsKey(n); if (!ok) Debug.LogError($"No sound named '{n}' in the packs."); return ok; })
+                .Select(n => AssetDatabase.LoadAssetAtPath<AudioClip>(byName[n])).ToList();
+        }
+
+        /// <summary>Panoramas need full size and no mipmaps; UI images need their exact size and no compression.</summary>
+        static void SetImport(string path, bool sky)
+        {
+            if (!(AssetImporter.GetAtPath(path) is TextureImporter t)) { Debug.LogError("Missing pack image: " + path); return; }
+            var comp = sky ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Uncompressed; var npot = sky ? TextureImporterNPOTScale.ToNearest : TextureImporterNPOTScale.None;
+            if (t.textureCompression == comp && t.npotScale == npot && t.mipmapEnabled != sky && t.maxTextureSize == 4096) return;
+            t.textureCompression = comp; t.npotScale = npot; t.mipmapEnabled = !sky; t.maxTextureSize = 4096; t.alphaIsTransparency = !sky;
+            t.wrapModeU = sky ? TextureWrapMode.Repeat : TextureWrapMode.Clamp; t.wrapModeV = TextureWrapMode.Clamp; t.filterMode = sky ? FilterMode.Bilinear : FilterMode.Trilinear; t.SaveAndReimport();
+        }
+
         [MenuItem("AutoJungle/Rebuild Catalog")]
         public static AssetCatalog RebuildCatalog()
         {
@@ -44,7 +63,11 @@ namespace AutoJungle.EditorTools
             Directory.CreateDirectory(Gen);
             if (!c) { c = ScriptableObject.CreateInstance<AssetCatalog>(); AssetDatabase.CreateAsset(c, CatalogPath); }
             c.Models = Paths().Select(AssetDatabase.LoadAssetAtPath<GameObject>).Where(g => g).ToList();
-            c.SkyMaterial = Mat("Sky", "AutoJungle/Sky"); c.SpriteMaterial = Mat("Sprite", "Sprites/Default");
+            var skies = Palette.Skies.Select(s => $"Assets/Packs/kenney_skyboxes/Skyboxes/{s.Name}.png").ToList();
+            foreach (var p in skies) SetImport(p, true);
+            foreach (var p in Regex.Matches(File.ReadAllText(Root + "UI/Game.uss"), @"/(Assets/Packs/[^""]+\.png)").Cast<Match>().Select(m => m.Groups[1].Value).Distinct()) SetImport(p, false);
+            c.Skies = skies.Select(AssetDatabase.LoadAssetAtPath<Texture2D>).ToList(); c.Sounds = FindSounds();
+            c.SkyMaterial = Mat("Sky", "AutoJungle/Sky"); c.SkyMaterial.mainTexture = c.Skies[0]; EditorUtility.SetDirty(c.SkyMaterial); c.SpriteMaterial = Mat("Sprite", "Sprites/Default");
             EditorUtility.SetDirty(c); AssetDatabase.SaveAssets(); return c;
         }
 

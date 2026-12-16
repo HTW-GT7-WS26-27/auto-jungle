@@ -39,7 +39,7 @@ namespace AutoJungle
 
         void Start()
         {
-            Sfx = Child<Sfx>(); Sfx.Init();
+            Sfx = Child<Sfx>(); Sfx.Init(catalog);
             Icons = Child<IconStudio>(); Icons.Init(catalog);
             effects = Child<Effects>(); effects.Init(catalog);
             arena = Child<Arena>(); arena.Init(catalog);
@@ -58,18 +58,17 @@ namespace AutoJungle
             Phase = p; ApplyTime();
             rig.Set(p == Phase.Title ? CameraRig.Pose.Title : p == Phase.Shop ? CameraRig.Pose.Shop : CameraRig.Pose.Battle);
             arena.ShowMarkers(false, -1);
-            ApplyMood(Run == null || p == Phase.Title ? 0 : (Run.Battle - 1) / 4);
+            ApplyMood(Run == null || p == Phase.Title ? 0 : Palette.SkyFor(Run.Battle));
         }
 
         void ApplyTime() => Time.timeScale = Paused ? 0 : Phase == Phase.Battle ? Speed : 1;
 
-        void ApplyMood(int act)
+        void ApplyMood(int i)
         {
-            sky.SetColor("_Top", Palette.Sky(act, 0)); sky.SetColor("_Horizon", Palette.Sky(act, 1)); sky.SetColor("_Cloud", Palette.Sky(act, 2));
-            sun.color = Palette.Sky(act, 3);
+            sky.mainTexture = catalog.Skies[i]; sun.color = Palette.Hex(Palette.Skies[i].Sun); var ambient = Palette.Hex(Palette.Skies[i].Ambient);
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = Color.Lerp(Palette.Sky(act, 1), Color.white, .25f) * .95f;
-            RenderSettings.ambientEquatorColor = Color.Lerp(Palette.Sky(act, 1), Palette.Cream, .5f) * .75f;
+            RenderSettings.ambientSkyColor = Color.Lerp(ambient, Color.white, .25f) * .95f;
+            RenderSettings.ambientEquatorColor = Color.Lerp(ambient, Palette.Cream, .5f) * .75f;
             RenderSettings.ambientGroundColor = Palette.Clay * .5f;
         }
 
@@ -90,7 +89,7 @@ namespace AutoJungle
         {
             ClearAll(); Paused = false; Sfx.Ducked = false; History.Clear(); Speed = 1;
             Run = new RunState(seed); Run.Merged += OnMerged;
-            UI.CloseScreen(); EnterShop();
+            UI.CloseScreen(); EnterShop(); Sfx.Play("start");
             UI.Banner("Battle 1", "Buy a few animals, then fight");
         }
 
@@ -159,12 +158,12 @@ namespace AutoJungle
             Sfx.Play("buy"); UI.Refresh(); UI.PopGold();
         }
 
-        public void Reroll() { if (!Shopping) return; if (Run.Reroll()) { UI.Refresh(); UI.PopGold(); } else Deny("Not enough gold"); }
-        public void ToggleFreeze() { if (!Shopping) return; Run.Frozen = !Run.Frozen; UI.Refresh(); }
+        public void Reroll() { if (!Shopping) return; if (Run.Reroll()) { Sfx.Play("reroll"); UI.Refresh(); UI.PopGold(); } else Deny("Not enough gold"); }
+        public void ToggleFreeze() { if (!Shopping) return; Run.Frozen = !Run.Frozen; Sfx.Play("freeze"); UI.Refresh(); }
         public void Expand()
         {
             if (!Shopping) return;
-            if (Run.ExpandCap()) { Sfx.Play("merge"); UI.Refresh(); UI.PopGold(); UI.Toast($"Your team can now hold {Run.Cap} animals"); }
+            if (Run.ExpandCap()) { Sfx.Play("train"); UI.Refresh(); UI.PopGold(); UI.Toast($"Your team can now hold {Run.Cap} animals"); }
             else Deny(Run.CapCost < 0 ? "Your team is at its largest" : "Not enough gold");
         }
 
@@ -172,7 +171,7 @@ namespace AutoJungle
         {
             if (!Shopping || !Selected || Selected.Owned == null) return;
             if (!Run.Train(Selected.Owned)) { Deny(Run.TrainCost(Selected.Owned) < 0 ? "Already fully trained" : "Not enough gold"); return; }
-            var v = Selected; Sfx.Play("heal"); Changed(); UI.PopGold(); v.Pop(.35f); v.Play("eat"); v.Hop(.6f); effects.Burst(v.Centre, Palette.Grass, 14);
+            var v = Selected; Sfx.Play("train"); Changed(); UI.PopGold(); v.Pop(.35f); v.Play("eat"); v.Hop(.6f); effects.Burst(v.Centre, Palette.Grass, 14);
         }
 
         public void SellSelected() { if (Shopping && Selected && Selected.Owned != null) Sell(Selected); }
@@ -207,6 +206,7 @@ namespace AutoJungle
         {
             if (!dragged) return;
             if (!moved && (vp - downAt).magnitude < .008f) return;
+            if (!moved) Sfx.Play("pick");
             moved = true; dragged.Dragging = true;
             var p = GroundAt(vp); dragged.Target = new Vector3(p.x, Arena.Floor, p.z);
             arena.ShowMarkers(true, overShop ? -1 : Arena.SlotAt(p)); UI.ShowSell(dragged.Owned, overShop);
@@ -235,7 +235,7 @@ namespace AutoJungle
             var item = UI.HeldItem; UI.ClearHeld();
             if (!v || v.Owned == null) return;
             if (!Run.Equip(item, v.Owned)) { Deny("That animal already holds two items"); return; }
-            Sfx.Play("merge", .6f); Selected = v; Changed(); v.Pop(.35f); effects.Burst(v.Centre, Palette.Blue, 14);
+            Sfx.Play("equip"); Selected = v; Changed(); v.Pop(.35f); effects.Burst(v.Centre, Palette.Blue, 14);
         }
 
         // ---- battle ----
@@ -250,7 +250,7 @@ namespace AutoJungle
                 var v = u.Side == 0 ? mine[u.Spec.Owner] : enemies.Find(e => e.Spec == u.Spec);
                 v.Unit = u; fighters[u] = v;
             }
-            Selected = null; SetPhase(Phase.Battle); Sfx.Play("horn"); UI.Refresh();
+            Selected = null; SetPhase(Phase.Battle); Sfx.Play(Run.IsBoss ? "boss" : "fight"); UI.Refresh();
             UI.Banner(Run.IsBoss ? EnemyGen.BossName(Run.Battle) : $"Battle {Run.Battle}", "Fight!", 900);
         }
 
@@ -274,6 +274,7 @@ namespace AutoJungle
                 foreach (var (u, v) in fighters)
                 {
                     if (!u.Alive) continue;
+                    if (u.Moving) Sfx.Play("step", .22f);
                     v.Target = new Vector3(u.Pos.x, Arena.Floor, u.Pos.y);
                     if (u.Target != null) { var d = u.Target.Pos - u.Pos; v.Facing = new Vector3(d.x, 0, d.y); }
                     v.Play(u.StunT > 0 ? "static" : u.Moving ? (u.Def.Speed > 3 ? "run" : "walk") : "idle");
@@ -298,26 +299,26 @@ namespace AutoJungle
                 case Ev.Attack:
                     var dir = dst.transform.position - src.transform.position; dir.y = 0;
                     src.Lunge(e.Src.Def.Melee ? dir : dir * .3f);
-                    if (!e.Src.Def.Melee) { effects.Shoot(src.Centre, dst, e.Value, e.Src.Side == 1 ? "ball-red" : e.Src.Def.Role == Role.Mystic ? "ball-green" : "ball-blue"); Sfx.Play("shoot", .35f); }
+                    if (!e.Src.Def.Melee) { effects.Shoot(src.Centre, dst, e.Value, e.Src.Side == 1 ? "ball-red" : e.Src.Def.Role == Role.Mystic ? "ball-green" : "ball-blue"); Sfx.Play("shoot"); }
                     break;
                 case Ev.Damage:
                     dst.Flash(Color.white, e.Crit || e.Ability ? 1 : .6f); dst.Pop(e.Crit || e.Ability ? -.3f : -.14f);
                     if (e.Value >= 1) UI.Number(dst.Centre, $"{e.Value:0}" + (e.Crit ? "!" : ""), e.Crit ? Palette.Gold : e.Ability ? Palette.Hex(0xFF9D5C) : Palette.Cream, e.Crit || e.Ability ? 36 : 24);
                     if (e.Crit || e.Ability) effects.Burst(dst.Centre, e.Crit ? Palette.Gold : Palette.Clay, 6);
                     if (e.Crit) rig.Shake(.22f);
-                    Sfx.Play(e.Crit ? "crit" : "hit", .5f); break;
-                case Ev.Heal: if (e.Value >= 1) UI.Number(dst.Centre, $"+{e.Value:0}", Palette.Heal, 28); effects.Burst(dst.Centre, Palette.Heal, 6, 2); Sfx.Play("heal", .35f); break;
-                case Ev.Shield: dst.Pop(.2f); effects.Burst(dst.Centre, Palette.Shield, 5, 2); break;
-                case Ev.Dodge: UI.Number(dst.Centre, "Dodge", Palette.Shield, 22); dst.Hop(.5f); break;
-                case Ev.Stun: UI.Number(dst.Centre, "Stunned", Palette.Gold, 22); break;
-                case Ev.Buff: effects.Burst(dst.Centre, Palette.Gold, 5, 2); dst.Pop(.15f); break;
+                    Sfx.Play(e.Crit ? "crit" : "hit"); break;
+                case Ev.Heal: if (e.Value >= 1) UI.Number(dst.Centre, $"+{e.Value:0}", Palette.Heal, 28); effects.Burst(dst.Centre, Palette.Heal, 6, 2); Sfx.Play("heal", .12f); break;
+                case Ev.Shield: dst.Pop(.2f); effects.Burst(dst.Centre, Palette.Shield, 5, 2); Sfx.Play("shield", .12f); break;
+                case Ev.Dodge: UI.Number(dst.Centre, "Dodge", Palette.Shield, 22); dst.Hop(.5f); Sfx.Play("dodge"); break;
+                case Ev.Stun: UI.Number(dst.Centre, "Stunned", Palette.Gold, 22); Sfx.Play("stun", .2f); break;
+                case Ev.Buff: effects.Burst(dst.Centre, Palette.Gold, 5, 2); dst.Pop(.15f); Sfx.Play("buff", .2f); break;
                 case Ev.Cast:
                     src.Pop(.45f); src.Hop(.8f); src.Play("gesture-positive"); UI.Number(src.Centre + Vector3.up * .5f, e.Src.Def.AbilityName, Palette.Gold, 25);
-                    effects.Shockwave(src.transform.position, 1.1f, Palette.Trait(GameData.TraitIndex(e.Src.Def.Role))); Sfx.Play("cast", .45f); break;
-                case Ev.Area: effects.Shockwave(new Vector3(e.Pos.x, 0, e.Pos.y), e.Value + .4f, Palette.Trait(GameData.TraitIndex(e.Src.Def.Tribe)), .5f); rig.Shake(.3f); break;
-                case Ev.Leap: src.Hop(1); effects.Burst(src.Centre, Palette.Cream, 8); break;
-                case Ev.Revive: UI.Number(dst.Centre, "Second wind!", Palette.Heal, 30); effects.Shockwave(dst.transform.position, 1.6f, Palette.Heal); dst.Pop(.6f); Sfx.Play("merge", .6f); break;
-                case Ev.Death: dst.Die(); effects.Burst(dst.Centre, Palette.Cream, 14, 3.5f, .34f); rig.Shake(e.Dst.Spec.Boss ? 1 : .35f); Sfx.Play("death", .6f); break;
+                    effects.Shockwave(src.transform.position, 1.1f, Palette.Trait(GameData.TraitIndex(e.Src.Def.Role))); Sfx.Play("cast"); break;
+                case Ev.Area: effects.Shockwave(new Vector3(e.Pos.x, 0, e.Pos.y), e.Value + .4f, Palette.Trait(GameData.TraitIndex(e.Src.Def.Tribe)), .5f); rig.Shake(.3f); Sfx.Play("area"); break;
+                case Ev.Leap: src.Hop(1); effects.Burst(src.Centre, Palette.Cream, 8); Sfx.Play("leap"); break;
+                case Ev.Revive: UI.Number(dst.Centre, "Second wind!", Palette.Heal, 30); effects.Shockwave(dst.transform.position, 1.6f, Palette.Heal); dst.Pop(.6f); Sfx.Play("revive"); break;
+                case Ev.Death: dst.Die(); effects.Burst(dst.Centre, Palette.Cream, 14, 3.5f, .34f); rig.Shake(e.Dst.Spec.Boss ? 1 : .35f); Sfx.Play("death"); break;
             }
         }
 
@@ -344,7 +345,8 @@ namespace AutoJungle
         void End(bool victory)
         {
             SetPhase(Phase.Ended); UI.Refresh(); UI.ShowEnd(victory, Run.Wins, PlayerPrefs.GetInt("aj.best", 0));
-            if (victory) { Sfx.Play("merge"); for (int x = -4; x <= 4; x += 4) effects.Confetti(new Vector3(x, 1, 0)); }
+            Sfx.Play(victory ? "champion" : "gameover");
+            if (victory) { for (int x = -4; x <= 4; x += 4) effects.Confetti(new Vector3(x, 1, 0)); }
         }
 
         public void ContinueEndless() => AfterResult();
@@ -357,7 +359,7 @@ namespace AutoJungle
             else NextShop();
         }
 
-        public void PickRelic(RelicDef r) { if (Phase != Phase.Draft) return; Run.TakeRelic(r); Sfx.Play("merge"); NextShop(); }
+        public void PickRelic(RelicDef r) { if (Phase != Phase.Draft) return; Run.TakeRelic(r); Sfx.Play("relic"); NextShop(); }
 
         void NextShop()
         {
@@ -368,7 +370,7 @@ namespace AutoJungle
         public void TogglePause()
         {
             if (Phase != Phase.Shop && Phase != Phase.Battle) return;
-            Paused = !Paused; Sfx.Ducked = Paused; ApplyTime();
+            Paused = !Paused; Sfx.Ducked = Paused; Sfx.Play(Paused ? "pause" : "resume"); ApplyTime();
             if (Paused) UI.ShowPause(); else UI.CloseScreen();
         }
     }
