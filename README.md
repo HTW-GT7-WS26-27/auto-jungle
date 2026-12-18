@@ -1,7 +1,7 @@
 # AutoJungle
 A prototype for an Autobattler created for a university course
-![Screenshot of the main menu of the game](/main/Screenshots/Screenshot1.png)
-![Screenshot of the main menu of the game](/main/Screenshots/Screenshot2.png)
+![Screenshot of the main menu of the game](/Screenshots/Screenshot1.png)
+![Screenshot of the main menu of the game](/Screenshots/Screenshot2.png)
 
 ## Gameplay Loop
 Build and upgrade your team of animals to create synergies and defeat the enemy team.
