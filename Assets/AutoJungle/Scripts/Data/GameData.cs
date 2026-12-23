@@ -113,18 +113,18 @@ namespace AutoJungle
 
         public static readonly ItemDef[] Items =
         {
-            new ItemDef { Name = "Ember Club", Icon = "club-red", Cost = 4, Mods = new Mods { Atk = .3f } },
-            new ItemDef { Name = "Frost Club", Icon = "club-blue", Cost = 4, Mods = new Mods { Power = .45f } },
-            new ItemDef { Name = "Venom Club", Icon = "club-green", Cost = 4, Mods = new Mods { Poison = .45f } },
-            new ItemDef { Name = "Fury Berry", Icon = "ball-red", Cost = 4, Mods = new Mods { Haste = .28f } },
-            new ItemDef { Name = "Moon Berry", Icon = "ball-blue", Cost = 3, Mods = new Mods { Energy = 35, EnergyGain = .15f } },
-            new ItemDef { Name = "Vital Berry", Icon = "ball-green", Cost = 3, Mods = new Mods { Hp = .3f } },
-            new ItemDef { Name = "Clay Plate", Icon = "obstacle-diamond", Cost = 4, Mods = new Mods { Reduct = .18f } },
-            new ItemDef { Name = "Spiked Plate", Icon = "obstacle-triangle", Cost = 3, Mods = new Mods { Thorns = .3f, Hp = .1f } },
-            new ItemDef { Name = "Blood Pennant", Icon = "flag-red", Cost = 5, Mods = new Mods { Lifesteal = .25f } },
-            new ItemDef { Name = "Lucky Pennant", Icon = "flag-blue", Cost = 4, Mods = new Mods { Crit = .3f } },
-            new ItemDef { Name = "Second Wind", Icon = "flag-green", Cost = 6, Mods = new Mods { Revive = .4f } },
-            new ItemDef { Name = "Thunder Log", Icon = "support", Cost = 5, Mods = new Mods { Splash = .4f } },
+            new ItemDef { Name = "Fire Pepper", Icon = "pepper", Cost = 4, Mods = new Mods { Atk = .3f } },
+            new ItemDef { Name = "Brain Freeze", Icon = "ice-cream", Cost = 4, Mods = new Mods { Power = .45f } },
+            new ItemDef { Name = "Wild Mushroom", Icon = "mushroom", Cost = 4, Mods = new Mods { Poison = .45f } },
+            new ItemDef { Name = "Espresso", Icon = "cup-coffee", Cost = 4, Mods = new Mods { Haste = .28f } },
+            new ItemDef { Name = "Fizzy Soda", Icon = "soda-can", Cost = 3, Mods = new Mods { Energy = 35, EnergyGain = .15f } },
+            new ItemDef { Name = "Hearty Ham", Icon = "whole-ham", Cost = 3, Mods = new Mods { Hp = .3f } },
+            new ItemDef { Name = "Coconut Shell", Icon = "coconut", Cost = 4, Mods = new Mods { Reduct = .18f } },
+            new ItemDef { Name = "Prickly Pineapple", Icon = "pineapple", Cost = 3, Mods = new Mods { Thorns = .3f, Hp = .1f } },
+            new ItemDef { Name = "Blood Beet", Icon = "beet", Cost = 5, Mods = new Mods { Lifesteal = .25f } },
+            new ItemDef { Name = "Lucky Cherries", Icon = "cherries", Cost = 4, Mods = new Mods { Crit = .3f } },
+            new ItemDef { Name = "Phoenix Egg", Icon = "egg", Cost = 6, Mods = new Mods { Revive = .4f } },
+            new ItemDef { Name = "Splat Melon", Icon = "watermelon", Cost = 5, Mods = new Mods { Splash = .4f } },
         };
 
         public static readonly RelicDef[] Relics =

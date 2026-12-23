@@ -8,12 +8,13 @@ using UnityEngine.Rendering.Universal;
 
 namespace AutoJungle.EditorTools
 {
-    /// <summary>Run after adding an animal, item, relic or sound in code: makes the missing prefabs and icons, then refreshes the asset catalog.
+    /// <summary>Run after adding an animal, item (food kit), relic (mini-golf kit) or sound in code: makes the missing prefabs and icons, then refreshes the asset catalog.
     /// Existing prefabs and icons are left alone, so edits to them are safe.</summary>
     public static class ContentTools
     {
         const string Root = "Assets/AutoJungle/", AnimalPrefabs = Root + "Prefabs/Animals/", IconFolder = Root + "Art/Icons/";
-        const string Pets = "Assets/Packs/kenney_cube-pets_1.0/Models/GLB format/", Golf = "Assets/Packs/kenney_minigolf-kit/Models/GLB format/";
+        const string Pets = "Assets/Packs/kenney_cube-pets_1.0/Models/GLB format/", Golf = "Assets/Packs/kenney_minigolf-kit/Models/GLB format/",
+            Food = "Assets/Packs/kenney_food-kit/Models/GLB format/";
         static readonly string[] SoundPacks = { "Assets/Packs/kenney_interface-sounds", "Assets/Packs/kenney_impact-sounds", "Assets/Packs/kenney_music-jingles" };
 
         [MenuItem("AutoJungle/Update Content")]
@@ -21,7 +22,10 @@ namespace AutoJungle.EditorTools
         {
             var catalog = AssetDatabase.LoadAssetAtPath<AssetCatalog>(Root + "Data/AssetCatalog.asset");
             catalog.Animals = GameData.Animals.Select(a => AnimalPrefab(a.Model)).Where(v => v).ToList();
-            catalog.Icons = GameData.Animals.Select(a => Icon(a.Model, Pets, true)).Concat(GameData.Items.Select(i => i.Icon).Concat(GameData.Relics.Select(r => r.Icon)).Distinct().Select(i => Icon(i, Golf, false))).Where(s => s).ToList();
+            // Items are food, relics are mini-golf pieces.
+            catalog.Icons = GameData.Animals.Select(a => Icon(a.Model, Pets, true))
+                .Concat(GameData.Items.Select(i => i.Icon).Distinct().Select(i => Icon(i, Food, false)))
+                .Concat(GameData.Relics.Select(r => r.Icon).Distinct().Select(i => Icon(i, Golf, false))).Where(s => s).ToList();
             catalog.Skies = Palette.Skies.Select(s => Load<Texture2D>($"Assets/Packs/kenney_skyboxes/Skyboxes/{s.Name}.png")).Where(t => t).ToList();
             var clips = AssetDatabase.FindAssets("t:AudioClip", SoundPacks).Select(AssetDatabase.GUIDToAssetPath).ToDictionary(Path.GetFileNameWithoutExtension);
             catalog.Sounds = Sounds.All.Values.SelectMany(c => c.Clips).Distinct().Where(n => { if (!clips.ContainsKey(n)) Debug.LogError($"No sound named '{n}' in the packs."); return clips.ContainsKey(n); }).Select(n => Load<AudioClip>(clips[n])).ToList();
