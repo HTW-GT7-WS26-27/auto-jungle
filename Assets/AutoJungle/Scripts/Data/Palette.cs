@@ -19,13 +19,14 @@ namespace AutoJungle
         public static Color Poison => Hex(0x9AD13C);
         public static Color Shield => Hex(0x8FD3FF);
         public static Color Sun => Hex(0xFFF0D6);
+        public static Color Mythic => Hex(0x9B5CF0);
+        public static Color Bond => Hex(0x2E9E8F);
 
-        static readonly uint[] traits = { 0xF2A33C, 0x3FB27F, 0xE07A3F, 0x8E6BE0, 0x3FA7E0, 0x6B7FA8, 0xE0525E, 0x35A897, 0xC05CC7 };
+        // Homestead, Woodland, Wilds, Water, Mythic, then Guardian, Striker, Ranger, Mystic.
+        static readonly uint[] traits = { 0xF2A33C, 0x3FB27F, 0xE07A3F, 0x3FA7E0, 0x9B5CF0, 0x6B7FA8, 0xE0525E, 0x35A897, 0xC05CC7 };
         public static Color Trait(int i) => Hex(traits[i]);
-        static readonly uint[] tiers = { 0x989AAF, 0x16BB77, 0x1C9FD7, 0xFFCC00 };
+        static readonly uint[] tiers = { 0x989AAF, 0x16BB77, 0x1C9FD7, 0xFFCC00, 0x9B5CF0 };
         public static Color Tier(int tier) => Hex(tiers[tier - 1]);
-        /// <summary>Marks an upgraded animal: its stars and the rings under its feet. One star gets no colour of its own.</summary>
-        public static Color Star(int star) => star >= 3 ? Gold : star == 2 ? Hex(0x3FA7E0) : Cream;
 
         /// <summary>Kenney skyboxes, with the ambient and sun colours that suit each.</summary>
         public static readonly (string Name, uint Ambient, uint Sun)[] Skies =

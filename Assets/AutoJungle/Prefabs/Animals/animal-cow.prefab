@@ -55,6 +55,11 @@ MonoBehaviour:
   - {fileID: 8339126452273164884}
   - {fileID: 6768334391893219444}
   - {fileID: 8399977335095796625}
+  - {fileID: 998410623721629629}
+  - {fileID: 7291177609374843121}
+  - {fileID: 7777098588913475299}
+  - {fileID: 9094833230512574476}
+  - {fileID: 3636236803664852805}
   bubble: {fileID: 4638911776158642464}
   size: 0.78
   startClip: idle
@@ -206,6 +211,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: -8858605731361953006, guid: cb73bb3d073e3142da2276737de63536, type: 3}
+--- !u!23 &998410623721629629 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 8680468924382683186, guid: cb73bb3d073e3142da2276737de63536, type: 3}
+  m_PrefabInstance: {fileID: 8479197633938900879}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &1539695727868904274 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -2237672972098550563, guid: cb73bb3d073e3142da2276737de63536, type: 3}
@@ -214,6 +224,11 @@ Transform:
 --- !u!23 &2799295082874749043 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 6013767136474662908, guid: cb73bb3d073e3142da2276737de63536, type: 3}
+  m_PrefabInstance: {fileID: 8479197633938900879}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &3636236803664852805 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -4045732982015135542, guid: cb73bb3d073e3142da2276737de63536, type: 3}
   m_PrefabInstance: {fileID: 8479197633938900879}
   m_PrefabAsset: {fileID: 0}
 --- !u!23 &5546205642672344969 stripped
@@ -236,6 +251,16 @@ MeshRenderer:
   m_CorrespondingSourceObject: {fileID: -7669181274876592297, guid: cb73bb3d073e3142da2276737de63536, type: 3}
   m_PrefabInstance: {fileID: 8479197633938900879}
   m_PrefabAsset: {fileID: 0}
+--- !u!23 &7291177609374843121 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -8033473728332232834, guid: cb73bb3d073e3142da2276737de63536, type: 3}
+  m_PrefabInstance: {fileID: 8479197633938900879}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &7777098588913475299 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 2180275091678681452, guid: cb73bb3d073e3142da2276737de63536, type: 3}
+  m_PrefabInstance: {fileID: 8479197633938900879}
+  m_PrefabAsset: {fileID: 0}
 --- !u!23 &8339126452273164884 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 438729335777326555, guid: cb73bb3d073e3142da2276737de63536, type: 3}
@@ -244,5 +269,10 @@ MeshRenderer:
 --- !u!23 &8399977335095796625 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 89684635301536798, guid: cb73bb3d073e3142da2276737de63536, type: 3}
+  m_PrefabInstance: {fileID: 8479197633938900879}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &9094833230512574476 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 836402825572128643, guid: cb73bb3d073e3142da2276737de63536, type: 3}
   m_PrefabInstance: {fileID: 8479197633938900879}
   m_PrefabAsset: {fileID: 0}

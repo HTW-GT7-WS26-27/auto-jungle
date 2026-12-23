@@ -3,7 +3,8 @@ using System.Collections.Generic;
 
 namespace AutoJungle
 {
-    public enum Tribe { Farm, Forest, Savanna, Jungle, Tide }
+    /// <summary>Which collection an animal belongs to. A run uses two collections; Mythic animals belong to none.</summary>
+    public enum Tribe { Homestead, Woodland, Wilds, Water, Mythic }
     public enum Role { Guardian, Striker, Ranger, Mystic }
 
     /// <summary>What an ability effect does. See <see cref="BattleSim"/> for how power is interpreted.</summary>
@@ -40,12 +41,14 @@ namespace AutoJungle
     public class Mods
     {
         public float Hp, Atk, Haste, Crit, Lifesteal, Reduct, Energy, EnergyGain, Power, Thorns, Poison, Splash, Revive, Dodge;
+        /// <summary>Fraction taken off the energy an ability costs.</summary>
+        public float Thrift;
 
         public Mods Add(Mods o)
         {
             Hp += o.Hp; Atk += o.Atk; Haste += o.Haste; Crit += o.Crit; Lifesteal += o.Lifesteal; Reduct += o.Reduct;
             Energy += o.Energy; EnergyGain += o.EnergyGain; Power += o.Power; Thorns += o.Thorns; Poison += o.Poison;
-            Splash += o.Splash; Revive = Math.Max(Revive, o.Revive); Dodge += o.Dodge;
+            Splash += o.Splash; Revive = Math.Max(Revive, o.Revive); Dodge += o.Dodge; Thrift += o.Thrift;
             return this;
         }
 
@@ -61,6 +64,7 @@ namespace AutoJungle
             if (Poison != 0) p.Add($"attacks poison for {Poison * 100:0}% of attack");
             if (Splash != 0) p.Add($"attacks splash for {Splash * 100:0}% damage");
             if (Revive != 0) p.Add($"revive once with {Revive * 100:0}% health");
+            if (Thrift != 0) p.Add($"abilities cost {Thrift * 100:0}% less energy");
             return string.Join(", ", p);
         }
     }
@@ -74,18 +78,34 @@ namespace AutoJungle
         public Effect[] Effects;
         public string Model => "animal-" + Id;
         public bool Melee => Range < 2f;
+        public bool Mythic => Tier == GameData.MythicTier;
     }
 
-    public class TraitDef
+    /// <summary>A themed set of ten animals. Two are chosen for each run; fielding <see cref="GameData.PerkNeeds"/> of one switches on its perk for the whole team.</summary>
+    public class CollectionDef
     {
-        public string Name; public bool TeamWide; public int[] Steps; public Mods[] Bonus;
-        /// <summary>Highest reached step index, or -1.</summary>
-        public int LevelFor(int count)
-        {
-            int lv = -1;
-            for (int i = 0; i < Steps.Length; i++) if (count >= Steps[i]) lv = i;
-            return lv;
-        }
+        public Tribe Tribe; public string Name, Theme, PerkName; public Mods Perk;
+        public string PerkText => $"{GameData.PerkNeeds}+ {Name} animals on the green: whole team {Perk.Describe()}.";
+    }
+
+    /// <summary>Two neighbouring animals of different roles. Plain bonuses go in <see cref="ForA"/> and <see cref="ForB"/>;
+    /// Mark and Ward are handled by <see cref="BattleSim"/>.</summary>
+    public class BondDef
+    {
+        public string Name, Text; public Role A, B;
+        public Mods ForA = new Mods(), ForB = new Mods();
+        public bool Mark, Ward;
+        public bool Joins(Role x, Role y) => x == A && y == B || x == B && y == A;
+        public Mods For(Role r) => r == A ? ForA : ForB;
+    }
+
+    /// <summary>A bond formed on the board, between the animals in two cells.</summary>
+    public readonly struct Bond
+    {
+        public readonly BondDef Def; public readonly int CellA, CellB;
+        public Bond(BondDef def, int a, int b) { Def = def; CellA = a; CellB = b; }
+        public bool Has(int cell) => cell == CellA || cell == CellB;
+        public int Other(int cell) => cell == CellA ? CellB : CellA;
     }
 
     public class ItemDef { public string Name, Icon; public int Cost; public Mods Mods; }

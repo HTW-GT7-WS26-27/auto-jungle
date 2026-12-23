@@ -82,23 +82,39 @@ namespace AutoJungle
 
         public void ToTitle()
         {
-            ClearAll(); Run = null; Paused = false; Sfx.Ducked = false; SetPhase(Phase.Title);
+            ClearAll(); Run = null; Paused = false; Sfx.Ducked = false; SetPhase(Phase.Title); ShowBonds();
             titleCast.SetActive(true);
             UI.Refresh(); UI.ShowTitle(PlayerPrefs.GetInt("aj.best", 0));
         }
 
+        /// <summary>The two collections chosen last, remembered between sessions.</summary>
+        public Tribe[] SavedCollections
+        {
+            get
+            {
+                var saved = PlayerPrefs.GetString("aj.collections", "0,1").Split(',').Select(x => int.TryParse(x, out int i) ? i : -1)
+                    .Where(i => i >= 0 && i < GameData.CollectionCount).Distinct().Select(i => (Tribe)i).ToArray();
+                return saved.Length == GameData.CollectionsPerRun ? saved : new[] { Tribe.Homestead, Tribe.Woodland };
+            }
+            set => PlayerPrefs.SetString("aj.collections", string.Join(",", value.Select(t => (int)t)));
+        }
+
+        /// <summary>From the title: pick the collections, then start.</summary>
+        public void ChooseCollections() => UI.ShowCollections(SavedCollections);
+        public void StartRun(Tribe[] collections) { SavedCollections = collections; StartRun(); }
+        /// <summary>Restart and New Run reuse the last collections.</summary>
         public void StartRun() => StartRun(System.Environment.TickCount);
         public void StartRun(int seed)
         {
             ClearAll(); Paused = false; Sfx.Ducked = false; History.Clear(); Speed = 1;
-            Run = new RunState(seed); Run.Merged += OnMerged;
+            Run = new RunState(seed, SavedCollections); Run.Merged += OnMerged;
             UI.CloseScreen(); EnterShop(); Sfx.Play("start");
             UI.Banner("Battle 1", ClickToBuy ? "Buy a few animals, then fight" : "Drag a few animals onto the green, then fight");
         }
 
         void EnterShop()
         {
-            inspected = -1; SetPhase(Phase.Shop); ClearBattle(); Sync(); SpawnEnemies(); UI.Refresh();
+            inspected = -1; SetPhase(Phase.Shop); ClearBattle(); Sync(); SpawnEnemies(); ShowBonds(); UI.Refresh();
         }
 
         AnimalView Spawn(AnimalDef d) => Instantiate(catalog.Animal(d.Model), animals);
@@ -135,6 +151,19 @@ namespace AutoJungle
                 v.Spec = a.ToSpec(); v.Unit = null; v.SetSize(a.Star, false); v.Facing = Vector3.forward; v.Play("idle");
                 if (v != dragged) v.Target = Arena.SlotPos(a.Slot);
             }
+            ShowBonds();
+        }
+
+        /// <summary>Draws the bonds of both teams while shopping, where they help with placing animals.</summary>
+        void ShowBonds()
+        {
+            if (Run == null || Phase != Phase.Shop) { UI.ShowBonds(null); return; }
+            var links = new List<(AnimalView, AnimalView, BondDef, bool)>();
+            var mineAt = mine.Where(m => m.Key.OnBoard && Run.Animals.Contains(m.Key)).ToDictionary(m => m.Key.Slot, m => m.Value);
+            foreach (var b in Run.TeamBonds) links.Add((mineAt[b.CellA], mineAt[b.CellB], b.Def, false));
+            var foeAt = enemies.ToDictionary(v => v.Spec.Cell);
+            foreach (var b in BattleSim.BondsOf(Run.Enemies)) if (foeAt.ContainsKey(b.CellA) && foeAt.ContainsKey(b.CellB)) links.Add((foeAt[b.CellA], foeAt[b.CellB], b.Def, true));
+            UI.ShowBonds(links);
         }
 
         // ---- shop actions ----
@@ -152,7 +181,7 @@ namespace AutoJungle
         void Bought(OwnedAnimal a)
         {
             Sfx.Play("buy"); Changed(); UI.PopGold();
-            var v = mine[a]; v.Hop(); v.Play("gesture-positive"); effects.Burst(v.Centre, Palette.Tier(a.Def.Tier)); Select(v);
+            var v = mine[a]; v.Hop(); v.Play("positive"); effects.Burst(v.Centre, Palette.Tier(a.Def.Tier)); Select(v);
         }
 
         /// <summary>A shop animal was clicked.</summary>
@@ -217,19 +246,19 @@ namespace AutoJungle
 
         void CancelItemOffer() { if (draggedItem < 0) return; draggedItem = -1; UI.Carry((ItemDef)null); }
 
-        public void Reroll() { if (!Shopping) return; CancelOffer(); CancelItemOffer(); if (Run.Reroll()) { inspected = -1; Sfx.Play("reroll"); UI.Refresh(); UI.PopGold(); } else Deny("Not enough gold"); }
+        public void Reroll() { if (!Shopping) return; CancelOffer(); CancelItemOffer(); if (Run.Reroll()) { inspected = -1; Sfx.Play("reroll"); UI.Refresh(); UI.PopGold(); } else Deny(Run.Blocked ?? "Not enough gold"); }
         public void ToggleFreeze() { if (!Shopping) return; Run.Frozen = !Run.Frozen; Sfx.Play("freeze"); UI.Refresh(); }
         public void Expand()
         {
             if (!Shopping) return;
             if (Run.ExpandCap()) { Sfx.Play("train"); UI.Refresh(); UI.PopGold(); UI.Toast($"Your team can now hold {Run.Cap} animals"); }
-            else Deny(Run.CapCost < 0 ? "Your team is at its largest" : "Not enough gold");
+            else Deny(Run.Blocked ?? (Run.CapCost < 0 ? "Your team is at its largest" : "Not enough gold"));
         }
 
         public void TrainSelected()
         {
             if (!Shopping || !Selected || Selected.Owned == null) return;
-            if (!Run.Train(Selected.Owned)) { Deny(Run.TrainCost(Selected.Owned) < 0 ? "Already fully trained" : "Not enough gold"); return; }
+            if (!Run.Train(Selected.Owned)) { Deny(Run.Blocked ?? (Run.TrainCost(Selected.Owned) < 0 ? "Already fully trained" : "Not enough gold")); return; }
             var v = Selected; Sfx.Play("train"); Changed(); UI.PopGold(); v.Pop(.35f); v.Play("eat"); v.Hop(.6f); effects.Burst(v.Centre, Palette.Grass, 14);
         }
 
@@ -305,6 +334,7 @@ namespace AutoJungle
         {
             if (!Shopping) return;
             if (Run.TeamCount == 0) { Deny("Put at least one animal on the green"); return; }
+            if (Run.MustSell) { Deny(Run.Blocked); return; }
             CancelOffer(); CancelItemOffer(); UI.ClearHeld(); if (dragged) { dragged.Dragging = false; dragged = null; } Sync();
             Sim = Run.StartBattle(); tickDebt = 0; endDelay = 0; fighters.Clear();
             foreach (var u in Sim.Units)
@@ -312,7 +342,7 @@ namespace AutoJungle
                 var v = u.Side == 0 ? mine[u.Spec.Owner] : enemies.Find(e => e.Spec == u.Spec);
                 v.Unit = u; fighters[u] = v;
             }
-            Selected = null; SetPhase(Phase.Battle); Sfx.Play(Run.IsBoss ? "boss" : "fight"); UI.Refresh();
+            Selected = null; SetPhase(Phase.Battle); ShowBonds(); Sfx.Play(Run.IsBoss ? "boss" : "fight"); UI.Refresh();
             UI.Banner(Run.IsBoss ? EnemyGen.BossName(Run.Battle) : $"Battle {Run.Battle}", "Fight!", .9f);
         }
 
@@ -375,7 +405,7 @@ namespace AutoJungle
                 case Ev.Stun: UI.Number(dst.Centre, "Stunned", Palette.Gold, 22); Sfx.Play("stun", .2f); break;
                 case Ev.Buff: effects.Burst(dst.Centre, Palette.Gold, 5, 2); dst.Pop(.15f); Sfx.Play("buff", .2f); break;
                 case Ev.Cast:
-                    src.Pop(.45f); src.Hop(.8f); src.Play("gesture-positive"); UI.Number(src.Centre + Vector3.up * .5f, e.Src.Def.AbilityName, Palette.Gold, 25);
+                    src.Pop(.45f); src.Hop(.8f); src.Play("positive"); UI.Number(src.Centre + Vector3.up * .5f, e.Src.Def.AbilityName, Palette.Gold, 25);
                     effects.Shockwave(src.transform.position, 1.1f, Palette.Trait(GameData.TraitIndex(e.Src.Def.Role))); Sfx.Play("cast"); break;
                 case Ev.Area: effects.Shockwave(new Vector3(e.Pos.x, 0, e.Pos.y), e.Value + .4f, Palette.Trait(GameData.TraitIndex(e.Src.Def.Tribe)), .5f); rig.Shake(.3f); Sfx.Play("area"); break;
                 case Ev.Leap: src.Hop(1); effects.Burst(src.Centre, Palette.Cream, 8); Sfx.Play("leap"); break;
@@ -417,17 +447,28 @@ namespace AutoJungle
         public void AfterResult()
         {
             if (Phase != Phase.Result && Phase != Phase.Ended) return;
-            var choices = Run.DraftDue(lastWon) ? Run.DraftChoices() : null;
-            if (choices != null && choices.Count > 0) { SetPhase(Phase.Draft); UI.ShowDraft(choices); }
+            var choices = Run.DraftDue(lastWon) ? Run.DraftChoices() : new List<RelicDef>(); bool egg = Run.EggDue(lastWon);
+            if (choices.Count > 0 || egg) { SetPhase(Phase.Draft); UI.ShowDraft(choices, egg); }
             else NextShop();
         }
 
         public void PickRelic(RelicDef r) { if (Phase != Phase.Draft) return; Run.TakeRelic(r); Sfx.Play("relic"); NextShop(); }
+        public void PickEgg() { if (Phase != Phase.Draft) return; Run.TakeEgg(); Sfx.Play("relic"); NextShop(); }
+
+        void HatchEgg()
+        {
+            var a = Run.Hatch(); if (a == null) return;
+            Sync(); UI.Refresh(); var v = mine[a]; Select(v);
+            Sfx.Play("merge"); v.Pop(.8f); v.Play("positive"); effects.Confetti(v.Centre); effects.Shockwave(v.transform.position, 2.8f, Palette.Mythic, .7f);
+            UI.Banner($"{a.Def.Name} hatched!", "A Mythic animal joins your team", 1.8f);
+            if (Run.MustSell) UI.Toast("Your team and bench are full: sell one animal before you buy or fight");
+        }
 
         void NextShop()
         {
             Run.NextShop(lastWon); UI.CloseScreen(); EnterShop();
             UI.Banner(Run.IsBoss ? "Boss ahead" : $"Battle {Run.Battle}", Run.IsBoss ? EnemyGen.BossName(Run.Battle) : "Shop time", 1);
+            HatchEgg();
         }
 
         public void TogglePause()

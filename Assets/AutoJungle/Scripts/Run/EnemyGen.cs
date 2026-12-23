@@ -28,15 +28,15 @@ namespace AutoJungle
             float star2 = battle < 4 ? 0 : Math.Min(.95f, (battle - 3) * .08f), star3 = battle < 12 ? 0 : Math.Min(.8f, (battle - 11) * .08f);
 
             // A theme tribe makes enemy teams trigger synergies of their own.
-            var theme = (Tribe)rng.Next(GameData.TribeCount);
+            var theme = (Tribe)rng.Next(GameData.CollectionCount);
             var team = new List<UnitSpec>();
             for (int i = 0; i < count; i++)
             {
                 int tier = GameData.RollTier(battle, rng);
-                var pool = GameData.Animals.Where(a => a.Tier <= tier && a.Tier >= tier - 1 && team.All(t => t.Def != a)).ToList();
+                var pool = GameData.Regular.Where(a => a.Tier <= tier && a.Tier >= tier - 1 && team.All(t => t.Def != a)).ToList();
                 var themed = pool.Where(a => a.Tribe == theme).ToList();
                 if (themed.Count > 0 && rng.NextDouble() < .6) pool = themed;
-                if (pool.Count == 0) pool = GameData.Animals.ToList();
+                if (pool.Count == 0) pool = GameData.Regular.ToList();
                 double r = rng.NextDouble();
                 team.Add(new UnitSpec
                 {

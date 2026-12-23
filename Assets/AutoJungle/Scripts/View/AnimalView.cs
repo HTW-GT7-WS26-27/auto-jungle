@@ -28,7 +28,7 @@ namespace AutoJungle
         void Awake()
         {
             block = new MaterialPropertyBlock(); Target = transform.position; Facing = transform.forward;
-            foreach (AnimationState s in anim) s.wrapMode = s.name.StartsWith("gesture") ? WrapMode.Once : WrapMode.Loop;
+            foreach (AnimationState s in anim) s.wrapMode = Gesture(s.name) ? WrapMode.Once : WrapMode.Loop;
         }
 
         void OnEnable()
@@ -39,11 +39,14 @@ namespace AutoJungle
 
         public void SetSize(int star, bool boss) => size = boss ? 1.65f : .78f + .13f * (star - 1);
 
+        /// <summary>One-shot clips, which play once and restart when asked again.</summary>
+        static bool Gesture(string clipName) => clipName == "positive" || clipName == "negative";
+
         public void Play(string name, float fade = .12f)
         {
-            if (clip == name && !name.StartsWith("gesture")) return;
+            if (clip == name && !Gesture(name)) return;
             clip = name;
-            if (name.StartsWith("gesture")) anim.Rewind(name);
+            if (Gesture(name)) anim.Rewind(name);
             anim.CrossFade(name, fade);
         }
 

@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace AutoJungle
 {
-    /// <summary>One line of the synergy list.</summary>
+    /// <summary>One line of the synergy list: a collection and its perk, or a kind of bond and how many the team has.</summary>
     public class TraitRow : MonoBehaviour
     {
         [SerializeField] Image badge;
@@ -14,20 +14,18 @@ namespace AutoJungle
         [SerializeField] TooltipTrigger tip;
         [SerializeField] Color idleBadge;
 
-        public void Set(int trait, int owned)
+        public void SetCollection(CollectionDef c, int owned)
         {
-            var def = GameData.Traits[trait]; int level = def.LevelFor(owned); bool on = level >= 0;
-            count.text = owned.ToString(); label.text = def.Name; badge.color = on ? Palette.Trait(trait) : idleBadge; group.alpha = on ? 1 : .72f;
-            steps.text = string.Join(" / ", def.Steps.Select((s, i) => i == level ? $"<color=#FFCC00>{s}</color>" : s.ToString()));
-            tip.Set(def.Name, Describe(trait, level));
+            bool on = owned >= GameData.PerkNeeds;
+            count.text = owned.ToString(); label.text = c.Name; badge.color = on ? Palette.Trait(GameData.TraitIndex(c.Tribe)) : idleBadge; group.alpha = on ? 1 : .72f;
+            steps.text = on ? $"<color=#FFCC00>{c.PerkName}</color>" : $"{owned} / {GameData.PerkNeeds}";
+            tip.Set($"{c.Name}: {c.PerkName}", $"{(on ? "<color=#FFCC00>" : "<color=#DCD8F2>")}{c.PerkText}</color>\n\n{string.Join(", ", GameData.Members(c.Tribe).Select(a => a.Name))}");
         }
 
-        static string Describe(int trait, int level)
+        public void SetBond(BondDef b, int formed)
         {
-            var def = GameData.Traits[trait];
-            var lines = def.Steps.Select((s, i) => (i == level ? "<color=#FFCC00>" : "<color=#DCD8F2>") + $"{s} different: {def.Bonus[i].Describe()}</color>");
-            var members = GameData.Animals.Where(a => GameData.TraitIndex(a.Tribe) == trait || GameData.TraitIndex(a.Role) == trait).Select(a => a.Name);
-            return $"{(def.TeamWide ? "Whole team" : def.Name + " animals")}\n{string.Join("\n", lines)}\n\n{string.Join(", ", members)}";
+            count.text = formed.ToString(); label.text = b.Name; badge.color = Palette.Bond; group.alpha = 1; steps.text = "";
+            tip.Set($"{b.Name}: {b.A} + {b.B}", $"<color=#FFCC00>{b.Text}</color>\n\nA {b.A} and a {b.B} side by side on the green form this bond. Each animal can have {GameData.MaxBonds} bonds.");
         }
     }
 }

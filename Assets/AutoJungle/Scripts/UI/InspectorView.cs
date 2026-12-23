@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UnityEngine;
@@ -33,16 +34,18 @@ namespace AutoJungle
         {
             var v = game.Selected; var offer = game.InspectedOffer; bool on = offer != null || v && v.Spec != null; gameObject.SetActive(on); if (!on) return;
             var run = game.Run; var s = offer != null ? new UnitSpec { Def = offer } : v.Spec; var own = offer != null ? null : v.Owned; var d = s.Def;
-            picture.sprite = game.Catalog.Icon(d.Model); animalName.text = s.Boss ? EnemyGen.BossName(run.Battle) : d.Name; stars.Set(s.Star);
+            picture.sprite = game.Catalog.Icon(d.Model); animalName.text = s.Boss ? EnemyGen.BossName(run.Battle) : d.Name; stars.Set(s.Star); stars.SetMythic(d.Mythic);
             tribe.Set(GameData.TraitIndex(d.Tribe)); role.Set(GameData.TraitIndex(d.Role));
 
-            // An animal on the bench or in the shop gets no synergies.
-            var counts = own != null ? run.TraitCounts : BattleSim.CountTraits(run.Enemies.Select(e => e.Def));
-            var m = BattleSim.TotalMods(s, offer != null || own != null && !own.OnBoard ? new int[counts.Length] : counts, own != null || offer != null ? run.TeamMods : null);
+            // An animal on the bench or in the shop gets no perks or bonds.
+            bool fielded = offer == null && (own == null || own.OnBoard);
+            var counts = !fielded ? new int[GameData.CollectionCount] : own != null ? run.CollectionCounts : BattleSim.CountCollections(run.Enemies.Select(e => e.Def));
+            var bonds = !fielded ? new List<Bond>() : (own != null ? run.TeamBonds : BattleSim.BondsOf(run.Enemies)).Where(b => b.Has(s.Cell)).ToList();
+            var m = BattleSim.TotalMods(s, counts, own != null || offer != null ? run.TeamMods : null, bonds.Select(b => b.Def));
             health.Value = $"{BattleSim.MaxHpOf(s, m):0}"; attack.Value = $"{BattleSim.AtkOf(s, m):0}";
             speed.Value = $"{(1 + m.Haste) / d.Interval:0.00}"; reach.Value = d.Melee ? "Melee" : "Ranged";
             training.gameObject.SetActive(s.Train > 0); training.Value = $"{s.Train} of {GameData.MaxTrain}";
-            abilityName.text = d.AbilityName; abilityText.text = d.AbilityText;
+            abilityName.text = d.AbilityName; abilityText.text = d.AbilityText + string.Concat(bonds.Select(b => $"\n<color=#2E9E8F><b>{b.Def.Name}:</b> {b.Def.Text}</color>"));
 
             buyHint.gameObject.SetActive(offer != null); items.gameObject.SetActive(offer == null);
             if (offer != null) buyHint.text = run.Gold < d.Tier ? $"Costs {d.Tier} gold. You have {run.Gold}." : $"Drag onto a circle to buy ({d.Tier}g)";

@@ -37,7 +37,7 @@ namespace AutoJungle.EditorTools
 
         static AnimalView AnimalPrefab(string model)
         {
-            string path = AnimalPrefabs + model + ".prefab"; var done = AssetDatabase.LoadAssetAtPath<AnimalView>(path); if (done) return done;
+            string path = AnimalPrefabs + model + ".prefab"; var done = AssetDatabase.LoadAssetAtPath<AnimalView>(path); if (done) return RefreshRenderers(done, path);
             var source = Load<GameObject>(Pets + model + ".glb"); if (!source) return null;
             var root = new GameObject(model); var view = root.AddComponent<AnimalView>();
             var body = (GameObject)PrefabUtility.InstantiatePrefab(source, root.transform); body.name = "Model"; body.transform.localScale = Vector3.one * .78f;
@@ -50,6 +50,23 @@ namespace AutoJungle.EditorTools
             for (int i = 0; i < renderers.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = renderers[i];
             so.ApplyModifiedPropertiesWithoutUndo();
             Directory.CreateDirectory(AnimalPrefabs); var prefab = PrefabUtility.SaveAsPrefabAsset(root, path); Object.DestroyImmediate(root); return prefab.GetComponent<AnimalView>();
+        }
+
+        /// <summary>Points an existing prefab at the renderers its model has now: a pack update can replace them and leave dead references behind.</summary>
+        static AnimalView RefreshRenderers(AnimalView done, string path)
+        {
+            var model = new SerializedObject(done).FindProperty("model").objectReferenceValue as Transform; if (!model) return done;
+            var now = model.GetComponentsInChildren<Renderer>(); var list = new SerializedObject(done).FindProperty("renderers");
+            bool same = list.arraySize == now.Length && Enumerable.Range(0, now.Length).All(i => list.GetArrayElementAtIndex(i).objectReferenceValue == now[i]);
+            if (same) return done;
+            var root = PrefabUtility.LoadPrefabContents(path);
+            var so = new SerializedObject(root.GetComponent<AnimalView>()); var body = (Transform)so.FindProperty("model").objectReferenceValue;
+            var renderers = body.GetComponentsInChildren<Renderer>(); var fresh = so.FindProperty("renderers"); fresh.arraySize = renderers.Length;
+            for (int i = 0; i < renderers.Length; i++) fresh.GetArrayElementAtIndex(i).objectReferenceValue = renderers[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+            PrefabUtility.SaveAsPrefabAsset(root, path); PrefabUtility.UnloadPrefabContents(root);
+            Debug.Log($"AutoJungle: refreshed the renderer list of {Path.GetFileNameWithoutExtension(path)}.");
+            return AssetDatabase.LoadAssetAtPath<AnimalView>(path);
         }
 
         /// <summary>Photographs a model into a transparent PNG. Delete an icon and run Update Content to take it again.</summary>

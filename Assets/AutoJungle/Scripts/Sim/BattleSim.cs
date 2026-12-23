@@ -22,6 +22,8 @@ namespace AutoJungle
         public Unit Target;
         public float AttackTimer, CastLock, StunT, SlowT, SlowAmt, HasteT, HasteAmt, MightT, MightAmt, PoisonT, PoisonDps, PoisonTick, TauntT;
         public Unit Taunter, Poisoner;
+        /// <summary>Bonds. A Ranger with a Mark bond marks what it hits for <see cref="MarkFor"/>; a Mystic with a Ward bond also heals and shields <see cref="WardOf"/>.</summary>
+        public Unit MarkFor, WardOf, MarkedBy; public float MarkT;
         public bool Moving, Revived;
         /// <summary>Battle totals. Damage taken counts what shields absorbed too, so it matches the attacker's damage done.
         /// Shield counts only what fit under the cap; energy counts what this unit gained for itself
@@ -30,6 +32,8 @@ namespace AutoJungle
         public bool Alive => Hp > 0;
         public AnimalDef Def => Spec.Def;
         public float Radius => Spec.Boss ? 1f : 0.56f;
+        /// <summary>Energy needed to use the ability, after Focus.</summary>
+        public float CastCost => Def.EnergyCost * (1 - Mathf.Min(Mods.Thrift, .5f));
     }
 
     public enum Ev { Attack, Damage, Heal, Shield, Dodge, Cast, Stun, Buff, Death, Revive, Leap, Area }
@@ -43,7 +47,7 @@ namespace AutoJungle
     /// Call <see cref="Tick"/> at <see cref="Dt"/> and read <see cref="Events"/> to draw it.</summary>
     public class BattleSim
     {
-        public const float Dt = 1f / 30f, CellSize = 1.5f, ProjectileSpeed = 13f, SuddenDeathAt = 35f;
+        public const float Dt = 1f / 30f, CellSize = 1.5f, ProjectileSpeed = 13f, SuddenDeathAt = 35f, MarkBonus = .15f, MarkTime = 3f;
         public const int Cols = 6, Rows = 3, Cells = Cols * Rows;
         const float HalfWidth = 4.7f, HalfDepth = 4.7f;
 
@@ -70,27 +74,26 @@ namespace AutoJungle
             AddTeam(player, 0, playerTeam); AddTeam(enemy, 1, null);
         }
 
-        public static int[] CountTraits(IEnumerable<AnimalDef> defs)
+        /// <summary>How many animals of each collection one side has on the board. Mythic animals belong to none.</summary>
+        public static int[] CountCollections(IEnumerable<AnimalDef> defs)
         {
-            var counts = new int[GameData.Traits.Length];
-            foreach (var d in defs.Distinct()) { counts[GameData.TraitIndex(d.Tribe)]++; counts[GameData.TraitIndex(d.Role)]++; }
+            var counts = new int[GameData.CollectionCount];
+            foreach (var d in defs) if (GameData.Collection(d.Tribe) != null) counts[(int)d.Tribe]++;
             return counts;
         }
 
-        /// <summary>Final bonuses for one fighter in a team with the given trait counts.</summary>
-        public static Mods TotalMods(UnitSpec s, int[] counts, Mods team)
+        /// <summary>Final bonuses for one fighter: its own extras and items, the team's relics, collection perks and its bonds.</summary>
+        public static Mods TotalMods(UnitSpec s, int[] collections, Mods team, IEnumerable<BondDef> bonds)
         {
             var m = new Mods().Add(s.Extra);
             if (team != null) m.Add(team);
             foreach (var i in s.Items) m.Add(i.Mods);
-            for (int t = 0; t < counts.Length; t++)
-            {
-                var def = GameData.Traits[t]; int lv = def.LevelFor(counts[t]);
-                bool member = t == GameData.TraitIndex(s.Def.Tribe) || t == GameData.TraitIndex(s.Def.Role);
-                if (lv >= 0 && (def.TeamWide || member)) m.Add(def.Bonus[lv]);
-            }
+            for (int c = 0; c < collections.Length; c++) if (collections[c] >= GameData.PerkNeeds) m.Add(GameData.Collections[c].Perk);
+            foreach (var b in bonds) m.Add(b.For(s.Def.Role));
             return m;
         }
+
+        public static List<Bond> BondsOf(IEnumerable<UnitSpec> specs) => GameData.FindBonds(specs.Select(s => (s.Cell, s.Def.Role)));
 
         public static float StatScale(UnitSpec s) => GameData.StarScale[s.Star - 1] * (1 + GameData.TrainBonus * s.Train);
         public static float MaxHpOf(UnitSpec s, Mods m) => s.Def.Hp * StatScale(s) * (1 + m.Hp);
@@ -98,13 +101,21 @@ namespace AutoJungle
 
         void AddTeam(List<UnitSpec> specs, int side, Mods team)
         {
-            var counts = CountTraits(specs.Select(s => s.Def));
+            var counts = CountCollections(specs.Select(s => s.Def));
+            var bonds = BondsOf(specs); var byCell = new Dictionary<int, Unit>();
             foreach (var s in specs)
             {
-                var m = TotalMods(s, counts, team);
+                var m = TotalMods(s, counts, team, bonds.Where(b => b.Has(s.Cell)).Select(b => b.Def));
                 var u = new Unit { Spec = s, Side = side, Pos = CellPos(s.Cell, side), Mods = m, MaxHp = MaxHpOf(s, m), Atk = AtkOf(s, m), Energy = m.Energy };
                 u.Hp = u.MaxHp; u.AttackTimer = .3f + .3f * (float)rng.NextDouble();
-                Units.Add(u);
+                Units.Add(u); byCell[s.Cell] = u;
+            }
+            foreach (var b in bonds)
+            {
+                Unit x = byCell[b.CellA], y = byCell[b.CellB];
+                if (x.Def.Role == b.Def.B) (x, y) = (y, x); // x has role A
+                if (b.Def.Mark) y.MarkFor = x;  // the Ranger marks for the Striker
+                if (b.Def.Ward) y.WardOf = x;   // the Mystic also looks after the Guardian
             }
         }
 
@@ -125,7 +136,7 @@ namespace AutoJungle
 
         void Step(Unit u)
         {
-            u.StunT -= Dt; u.SlowT -= Dt; u.HasteT -= Dt; u.MightT -= Dt; u.TauntT -= Dt; u.CastLock -= Dt;
+            u.StunT -= Dt; u.SlowT -= Dt; u.HasteT -= Dt; u.MightT -= Dt; u.TauntT -= Dt; u.CastLock -= Dt; u.MarkT -= Dt;
             if (u.PoisonT > 0)
             {
                 u.PoisonT -= Dt; u.PoisonTick += Dt;
@@ -146,7 +157,7 @@ namespace AutoJungle
                 u.Pos += (u.Target.Pos - u.Pos).normalized * (u.Def.Speed * slow * Dt);
                 return;
             }
-            if (u.Energy >= u.Def.EnergyCost) { Cast(u); return; }
+            if (u.Energy >= u.CastCost) { Cast(u); return; }
             if (u.AttackTimer > 0) return;
 
             u.AttackTimer = u.Def.Interval;
@@ -178,7 +189,7 @@ namespace AutoJungle
         {
             if (!p.Dst.Alive) return;
             if (rng.NextDouble() < Mathf.Min(p.Dst.Mods.Dodge, .6f)) { Emit(Ev.Dodge, p.Src, p.Dst); return; }
-            Hurt(p.Src, p.Dst, p.Amount, p.Crit, false, true);
+            Hurt(p.Src, p.Dst, p.Amount, p.Crit, false, true); Mark(p.Src, p.Dst);
             var m = p.Src.Mods;
             if (m.Poison > 0) AddPoison(p.Src, p.Dst, m.Poison * CurrentAtk(p.Src), 3f);
             if (m.Splash > 0)
@@ -193,9 +204,12 @@ namespace AutoJungle
             dst.PoisonT = duration; dst.PoisonDps = (left + total) / duration; dst.Poisoner = src;
         }
 
+        static void Mark(Unit src, Unit dst) { if (src.MarkFor != null && dst.Alive) { dst.MarkedBy = src.MarkFor; dst.MarkT = MarkTime; } }
+
         void Hurt(Unit src, Unit dst, float amount, bool crit, bool ability, bool attack)
         {
             if (!dst.Alive) return;
+            if (dst.MarkT > 0 && dst.MarkedBy == src) amount *= 1 + MarkBonus;
             amount *= 1 - Mathf.Min(dst.Mods.Reduct, .7f);
             // Long stalemates are broken by ever-growing damage.
             if (Time > SuddenDeathAt) amount *= 1 + (Time - SuddenDeathAt) * .25f;
@@ -233,7 +247,10 @@ namespace AutoJungle
                 if (u.Target == null || !u.Target.Alive) u.Target = Nearest(u) ?? u.Target;
                 if (e.Who == Who.TargetArea || e.Who == Who.SelfArea)
                     Events.Add(new BattleEvent { Type = Ev.Area, Src = u, Pos = e.Who == Who.SelfArea ? u.Pos : u.Target.Pos, Value = e.Radius });
-                foreach (var t in Affected(u, e).ToList()) Apply(u, t, e, power);
+                var targets = Affected(u, e).ToList();
+                bool care = e.Fx == Fx.Heal || e.Fx == Fx.HealHp || e.Fx == Fx.Shield;
+                if (care && e.Who != Who.Self && u.WardOf != null && u.WardOf.Alive && !targets.Contains(u.WardOf)) targets.Add(u.WardOf);
+                foreach (var t in targets) Apply(u, t, e, power);
             }
         }
 
@@ -258,7 +275,7 @@ namespace AutoJungle
         {
             switch (e.Fx)
             {
-                case Fx.Damage: Hurt(u, t, e.Power * CurrentAtk(u) * power, false, true, false); break;
+                case Fx.Damage: Hurt(u, t, e.Power * CurrentAtk(u) * power, false, true, false); Mark(u, t); break;
                 case Fx.Heal: Mend(u, t, e.Power * CurrentAtk(u) * power); break;
                 case Fx.HealHp: Mend(u, t, e.Power * u.MaxHp * power); break;
                 case Fx.Shield:

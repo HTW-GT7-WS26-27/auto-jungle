@@ -10,7 +10,7 @@ namespace AutoJungle
 
         protected override void Setup()
         {
-            start.OnClick(Game.StartRun); help.OnClick(() => Game.UI.ShowHelp(this)); quit.OnClick(Application.Quit); quit.gameObject.SetActive(!Application.isEditor);
+            start.OnClick(Game.ChooseCollections); help.OnClick(() => Game.UI.ShowHelp(this)); quit.OnClick(Application.Quit); quit.gameObject.SetActive(!Application.isEditor);
         }
         public void Show(int record) { best.gameObject.SetActive(record > 0); best.text = $"Most battles won in a run: {record}"; }
     }

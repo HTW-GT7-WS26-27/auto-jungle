@@ -191,7 +191,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: <b>Give items</b> by dragging them from your bag onto an animal. Each can hold two.
+  m_text: <b>Give items</b> by dragging them from the shop onto an animal. Each can hold two.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -648,7 +648,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: <b>Survive.</b> Every battle is harder than the last. A loss costs a heart; beat the boss of battle 12 to win the run. Winning an even-numbered battle also earns a relic.
+  m_text: <b>Survive.</b> Every battle is harder than the last. A loss costs a heart; beat the boss of battle 12 to win the run. Winning an even-numbered battle earns a relic, and beating a boss can hatch a <b>Mythic</b> animal instead.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -1232,7 +1232,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: <b>Buy animals</b> by dragging them out of the shop. Click one to read about it first. The menu has a setting to buy with a click instead. Each animal has a tribe and a role; field two or more different animals that share one to switch on its synergy.
+  m_text: '<b>Buy animals</b> by dragging them out of the shop. Click one to read about it first. The menu has a setting to buy with a click instead. Your shop offers the two collections you chose: field two animals of one to switch on its perk. Animals of different roles standing side by side form a <b>bond</b> that helps both.'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

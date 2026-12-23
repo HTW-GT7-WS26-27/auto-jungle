@@ -34,8 +34,22 @@ namespace AutoJungle
         public event Action<OwnedAnimal> Merged;
 
         public readonly Random Rng;
+        /// <summary>The two collections this run's shop draws from.</summary>
+        public readonly Tribe[] Collections;
+        /// <summary>Animals the shop can offer.</summary>
+        public readonly List<AnimalDef> Pool;
+        /// <summary>Set when a Mythic joined with no room for it. Buying, rerolling, training and fighting wait until an animal is sold.</summary>
+        public bool MustSell { get; private set; }
+        /// <summary>A Mythic waiting to hatch in the next shop, if one was chosen in the draft.</summary>
+        public AnimalDef Hatching { get; private set; }
 
-        public RunState(int seed) { Rng = new Random(seed); RollShop(); Enemies = EnemyGen.Make(Battle, Rng); }
+        public RunState(int seed, params Tribe[] collections)
+        {
+            Rng = new Random(seed);
+            Collections = collections.Length > 0 ? collections.Distinct().ToArray() : new[] { Tribe.Homestead, Tribe.Woodland };
+            Pool = GameData.Regular.Where(a => Collections.Contains(a.Tribe)).ToList();
+            RollShop(); Enemies = EnemyGen.Make(Battle, Rng);
+        }
 
         // ---- derived values ----
         public int Cap => GameData.StartCap + CapLevel + Relics.Sum(r => r.Cap);
@@ -48,7 +62,10 @@ namespace AutoJungle
         public int SellValue(OwnedAnimal a) => Math.Max(1, a.Def.Tier * (a.Star == 1 ? 1 : a.Star == 2 ? 3 : 9) - (a.Star - 1)) + a.Train;
         public int Interest => Math.Min(3, Gold / 10);
         public Mods TeamMods => Relics.Aggregate(new Mods(), (m, r) => m.Add(r.Team));
-        public int[] TraitCounts => BattleSim.CountTraits(Team.Select(a => a.Def));
+        public int[] CollectionCounts => BattleSim.CountCollections(Team.Select(a => a.Def));
+        public List<Bond> TeamBonds => BattleSim.BondsOf(Team.Select(a => a.ToSpec()));
+        /// <summary>Why nothing can be bought right now, or null.</summary>
+        public string Blocked => MustSell ? "No room for everyone: sell an animal first" : null;
         public bool IsBoss => EnemyGen.IsBoss(Battle);
         public int CopiesOf(AnimalDef d, int star) => Animals.Count(a => a.Def == d && a.Star == star);
 
@@ -57,7 +74,7 @@ namespace AutoJungle
         {
             for (int i = 0; i < Offers.Length; i++)
             {
-                var pool = GameData.OfTier(GameData.RollTier(Battle, Rng));
+                var pool = GameData.OfTier(GameData.RollTier(Battle, Rng), Pool);
                 Offers[i] = pool[Rng.Next(pool.Count)];
             }
             for (int i = 0; i < ItemOffers.Length; i++) ItemOffers[i] = GameData.Items[Rng.Next(GameData.Items.Length)];
@@ -65,6 +82,7 @@ namespace AutoJungle
 
         public bool Reroll()
         {
+            if (MustSell) return false;
             if (FreeRerolls > 0) FreeRerolls--;
             else if (Gold >= RerollCost) Gold -= RerollCost;
             else return false;
@@ -76,6 +94,7 @@ namespace AutoJungle
         {
             var d = Offers[i];
             if (d == null) return "Sold out";
+            if (MustSell) return Blocked;
             if (Gold < d.Tier) return "Not enough gold";
             if (FreeSlot(d) < 0 && CopiesOf(d, 1) < 2) return "No room: sell an animal first";
             return null;
@@ -122,6 +141,7 @@ namespace AutoJungle
         {
             var item = ItemOffers[i];
             if (item == null) return "Sold out";
+            if (MustSell) return Blocked;
             if (Gold < ItemCost(item)) return "Not enough gold";
             if (onto != null && onto.Items.Count >= GameData.MaxItems) return "That animal already holds two items";
             return null;
@@ -136,14 +156,14 @@ namespace AutoJungle
 
         public bool ExpandCap()
         {
-            if (CapCost < 0 || Gold < CapCost) return false;
+            if (MustSell || CapCost < 0 || Gold < CapCost) return false;
             Gold -= CapCost; CapLevel++; return true;
         }
 
         public bool Train(OwnedAnimal a)
         {
             int c = TrainCost(a);
-            if (c < 0 || Gold < c) return false;
+            if (MustSell || c < 0 || Gold < c) return false;
             Gold -= c; a.Train++; return true;
         }
 
@@ -151,6 +171,10 @@ namespace AutoJungle
         {
             if (!Animals.Remove(a)) return;
             Gold += SellValue(a); Bag.AddRange(a.Items);
+            if (!MustSell) return;
+            // The sale made room: anyone over the team limit moves to the free bench place.
+            MustSell = false;
+            foreach (var extra in Team.Reverse().Take(Math.Max(0, TeamCount - Cap)).ToList()) extra.Slot = FreeBench(BenchBase);
         }
 
         public bool Equip(ItemDef item, OwnedAnimal a)
@@ -219,6 +243,22 @@ namespace AutoJungle
         }
 
         public bool DraftDue(bool won) => won && Battle % 2 == 0;
+        /// <summary>Beating a boss adds a Mythic Egg to the draft, while there are Mythic animals left to find.</summary>
+        public bool EggDue(bool won) => won && IsBoss && Hatching == null && MythicsLeft.Any();
+        IEnumerable<AnimalDef> MythicsLeft => GameData.Mythics.Where(m => Animals.All(a => a.Def != m));
+
+        /// <summary>Takes the egg: a random Mythic you don't own hatches when the next shop opens.</summary>
+        public void TakeEgg() { var left = MythicsLeft.ToList(); if (left.Count > 0) Hatching = left[Rng.Next(left.Count)]; }
+
+        /// <summary>Hatches the waiting Mythic onto the team, the bench, or, with both full, any free cell of the green;
+        /// in that last case an animal must be sold before the next purchase or battle.</summary>
+        public OwnedAnimal Hatch()
+        {
+            if (Hatching == null) return null;
+            var d = Hatching; Hatching = null; int slot = FreeSlot(d);
+            if (slot < 0) { slot = Enumerable.Range(0, BattleSim.Cells).First(c => At(c) == null); MustSell = true; }
+            var a = new OwnedAnimal { Def = d, Slot = slot }; Animals.Add(a); return a;
+        }
 
         public List<RelicDef> DraftChoices() =>
             GameData.Relics.Where(r => !Relics.Contains(r)).OrderBy(_ => Rng.Next()).Take(3).ToList();
@@ -232,7 +272,7 @@ namespace AutoJungle
             Enemies = EnemyGen.Make(Battle, Rng);
             FreeRerolls = Relics.Sum(r => r.FreeRerolls);
             if (!Frozen) RollShop();
-            else for (int i = 0; i < Offers.Length; i++) Offers[i] ??= GameData.Animals[Rng.Next(7)];
+            else { var cheap = GameData.OfTier(1, Pool); for (int i = 0; i < Offers.Length; i++) Offers[i] ??= cheap[Rng.Next(cheap.Count)]; }
             Frozen = false;
         }
     }

@@ -45,10 +45,12 @@ namespace AutoJungle
             var slots = Rows.Fill<ItemSlot>(relics, run.Relics.Count);
             for (int i = 0; i < slots.Length; i++) { var r = run.Relics[i]; slots[i].Set(game.Catalog.Icon(r.Icon), r.Name, r.Description); }
 
-            var counts = run.TraitCounts;
-            var order = Enumerable.Range(0, counts.Length).Where(t => counts[t] > 0).OrderByDescending(t => GameData.Traits[t].LevelFor(counts[t])).ThenByDescending(t => counts[t]).ToArray();
-            var rows = Rows.Fill<TraitRow>(traits, order.Length);
-            for (int i = 0; i < rows.Length; i++) rows[i].Set(order[i], counts[order[i]]);
+            // The run's two collections, then each kind of bond the team has formed.
+            var counts = run.CollectionCounts;
+            var bonds = run.TeamBonds.GroupBy(b => b.Def).OrderBy(g => System.Array.IndexOf(GameData.Bonds, g.Key)).ToList();
+            var rows = Rows.Fill<TraitRow>(traits, run.Collections.Length + bonds.Count);
+            for (int i = 0; i < run.Collections.Length; i++) rows[i].SetCollection(GameData.Collection(run.Collections[i]), counts[(int)run.Collections[i]]);
+            for (int i = 0; i < bonds.Count; i++) rows[run.Collections.Length + i].SetBond(bonds[i].Key, bonds[i].Count());
 
             bag.SetActive(shopping && run.Bag.Count > 0);
             var items = Rows.Fill<BagItem>(bagGrid, run.Bag.Count);

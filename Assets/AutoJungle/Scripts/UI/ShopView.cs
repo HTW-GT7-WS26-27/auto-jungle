@@ -37,6 +37,7 @@ namespace AutoJungle
 
         void Update()
         {
+            if (forced) sellZone.alpha = .8f + .15f * Mathf.Sin(Time.unscaledTime * 4);
             float k = 1 - Mathf.Exp(-12 * Time.unscaledDeltaTime);
             var p = panel.anchoredPosition; p.y = Mathf.Lerp(p.y, away ? shownY - slideDistance : shownY, k); panel.anchoredPosition = p;
             float h = showHistory ? Mathf.Max(shopHeight, LayoutUtility.GetPreferredHeight((RectTransform)history.transform) + historyMargin) : shopHeight;
@@ -54,7 +55,8 @@ namespace AutoJungle
             freeze.Text = run.Frozen ? "Unfreeze" : "Freeze";
             expand.Text = run.CapCost < 0 ? "Team at max" : $"Team slot ({run.CapCost}g)"; expand.Alt = run.CapCost < 0 || run.Gold < run.CapCost;
             teamCount.text = $"Team {run.TeamCount}/{run.Cap}"; teamCount.color = run.TeamCount < run.Cap ? teamShort : teamFull;
-            fight.Alt = run.TeamCount == 0;
+            fight.Alt = run.TeamCount == 0 || run.MustSell;
+            if (run.MustSell) { teamCount.text = "Sell 1 animal"; teamCount.color = teamShort; }
             for (int i = 0; i < animals.Length; i++) animals[i].Set(run.Offers[i], run, game.Catalog);
             for (int i = 0; i < items.Length; i++) items[i].Set(run.ItemOffers[i], run, game.Catalog);
             RefreshInspected(); ShowSell(null, false);
@@ -69,10 +71,14 @@ namespace AutoJungle
 
         public void RefreshInspected() { for (int i = 0; i < animals.Length; i++) animals[i].Inspected = i == game.InspectedIndex; }
 
+        /// <summary>Shows the sell zone while an animal is dragged. It also stays up, pulsing, while the run needs a sale before it can go on.</summary>
         public void ShowSell(OwnedAnimal a, bool hover)
         {
-            sellZone.gameObject.SetActive(a != null); if (a == null) return;
-            sellText.text = $"Drop here to sell {a.Def.Name} for {game.Run.SellValue(a)} gold"; sellZone.alpha = hover ? 1 : .94f;
+            forced = a == null && game.Run != null && game.Run.MustSell && game.Phase == Phase.Shop;
+            sellZone.gameObject.SetActive(a != null || forced);
+            if (forced) sellText.text = "No room for everyone: drag an animal here, or select one and press Sell";
+            else if (a != null) { sellText.text = $"Drop here to sell {a.Def.Name} for {game.Run.SellValue(a)} gold"; sellZone.alpha = hover ? 1 : .94f; }
         }
+        bool forced;
     }
 }

@@ -50,6 +50,10 @@ MonoBehaviour:
   anim: {fileID: 3464377739011590269}
   renderers:
   - {fileID: 3527852372086050196}
+  - {fileID: 2974957930828682606}
+  - {fileID: 5881050857222408534}
+  - {fileID: 2528165979036087808}
+  - {fileID: 958180183332996266}
   - {fileID: 2851943471409598145}
   - {fileID: 8783413729310227418}
   - {fileID: 497288265371950700}
@@ -136,9 +140,24 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2528065219138346750, guid: 0e1444de27f509fa6b0d72a57d821d4c, type: 3}
   m_PrefabInstance: {fileID: 2635578865738013442}
   m_PrefabAsset: {fileID: 0}
+--- !u!23 &958180183332996266 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 3017225724159762344, guid: 0e1444de27f509fa6b0d72a57d821d4c, type: 3}
+  m_PrefabInstance: {fileID: 2635578865738013442}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &2528165979036087808 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -8681061481724564222, guid: 0e1444de27f509fa6b0d72a57d821d4c, type: 3}
+  m_PrefabInstance: {fileID: 2635578865738013442}
+  m_PrefabAsset: {fileID: 0}
 --- !u!23 &2851943471409598145 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 218238187477816771, guid: 0e1444de27f509fa6b0d72a57d821d4c, type: 3}
+  m_PrefabInstance: {fileID: 2635578865738013442}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &2974957930828682606 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -8225163387490726292, guid: 0e1444de27f509fa6b0d72a57d821d4c, type: 3}
   m_PrefabInstance: {fileID: 2635578865738013442}
   m_PrefabAsset: {fileID: 0}
 --- !u!111 &3464377739011590269 stripped
@@ -149,6 +168,11 @@ Animation:
 --- !u!23 &3527852372086050196 stripped
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: -7753503071809694058, guid: 0e1444de27f509fa6b0d72a57d821d4c, type: 3}
+  m_PrefabInstance: {fileID: 2635578865738013442}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &5881050857222408534 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 8434896424967656020, guid: 0e1444de27f509fa6b0d72a57d821d4c, type: 3}
   m_PrefabInstance: {fileID: 2635578865738013442}
   m_PrefabAsset: {fileID: 0}
 --- !u!23 &8610186638764878728 stripped

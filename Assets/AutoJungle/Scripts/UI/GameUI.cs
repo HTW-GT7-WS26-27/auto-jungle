@@ -28,6 +28,7 @@ namespace AutoJungle
         [SerializeField] ResultScreen result;
         [SerializeField] DraftScreen draft;
         [SerializeField] EndScreen end;
+        [SerializeField] CollectionScreen collections;
 
         ScreenView open; bool draggingItem;
 
@@ -38,7 +39,7 @@ namespace AutoJungle
         public void Init()
         {
             hud.Init(game); shop.Init(game); inspector.Init(game);
-            foreach (var s in new ScreenView[] { title, help, pause, result, draft, end }) s.Init(game);
+            foreach (var s in new ScreenView[] { title, help, pause, result, draft, end, collections }) s.Init(game);
             overlay.gameObject.SetActive(true); toast.gameObject.SetActive(true); banner.gameObject.SetActive(true); tooltip.Hide(); Hold(null);
         }
 
@@ -89,6 +90,8 @@ namespace AutoJungle
         public void TickOverlay(float dt) { if (overlay.gameObject.activeSelf) overlay.Tick(dt); }
         public void AddBar(AnimalView v, bool enemy) => overlay.AddBar(v, enemy);
         public void RemoveBar(AnimalView v) => overlay.RemoveBar(v);
+        /// <summary>Bonds to draw between animals on the board; null hides them.</summary>
+        public void ShowBonds(List<(AnimalView A, AnimalView B, BondDef Def, bool Enemy)> links) => overlay.ShowBonds(links);
 
         // ---- feedback ----
         public void Toast(string s) => toast.Show(s);
@@ -103,7 +106,8 @@ namespace AutoJungle
         public void ShowTitle(int best) { title.Show(best); Show(title); }
         public void ShowPause() => Show(pause);
         public void ShowResult(RunState.Payout pay, BattleReport report) { result.Show(pay, report); Show(result); }
-        public void ShowDraft(List<RelicDef> relics) { draft.Show(relics); Show(draft); }
+        public void ShowDraft(List<RelicDef> relics, bool egg) { draft.Show(relics, egg); Show(draft); }
+        public void ShowCollections(Tribe[] chosen) { collections.Show(chosen); Show(collections); }
         public void ShowEnd(bool victory, int wins, int best) { end.Show(victory, wins, best); Show(end); }
     }
 }
