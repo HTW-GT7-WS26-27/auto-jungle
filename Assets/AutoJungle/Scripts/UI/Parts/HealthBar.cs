@@ -3,7 +3,7 @@ using UnityEngine.UI;
 
 namespace AutoJungle
 {
-    /// <summary>Stars, health, shield and energy above an animal.</summary>
+    /// <summary>Stars, training, health, shield and energy above an animal.</summary>
     public class HealthBar : MonoBehaviour
     {
         [SerializeField] StarsView stars;
@@ -11,14 +11,21 @@ namespace AutoJungle
         [SerializeField] Image health;
         [SerializeField] RectTransform shield, energy;
         [SerializeField] Color friend, enemy;
+        [Tooltip("One pip per training level, shown once the animal has been trained")] [SerializeField] GameObject training; [SerializeField] Image[] trainPips;
+        [SerializeField] Color trained, untrained;
         [Tooltip("Star picture for one, two and three stars")] [SerializeField] Sprite[] starSprites;
         [Tooltip("Size of the star row for one, two and three stars")] [SerializeField] float[] starScales = { 1, 1.3f, 1.6f };
-        int shown = -1;
+        int shown = -1, shownTrain = -1;
 
         public void SetSide(bool isEnemy) => health.color = isEnemy ? enemy : friend;
 
-        public void Show(int star, Unit unit)
+        public void Show(int star, int train, Unit unit)
         {
+            if (train != shownTrain)
+            {
+                shownTrain = train; training.SetActive(train > 0);
+                for (int i = 0; i < trainPips.Length; i++) trainPips[i].color = i < train ? trained : untrained;
+            }
             if (star != shown)
             {
                 stars.Set(shown = star); int i = Mathf.Clamp(star, 1, 3) - 1;

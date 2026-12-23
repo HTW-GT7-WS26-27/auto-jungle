@@ -35,7 +35,7 @@ namespace AutoJungle
                 if (b.gameObject.activeSelf != on) b.gameObject.SetActive(on);
                 if (!on) continue;
                 ((RectTransform)b.transform).anchoredPosition = ToPanel(v.transform.position + Vector3.up * (v.Height + (v.Dragging ? .5f : 0)));
-                b.Show(v.Spec.Star, v.Unit);
+                b.Show(v.Spec.Star, v.Spec.Train, v.Unit);
             }
             foreach (var n in pool) if (!n.Free) n.Tick(dt, this);
         }
