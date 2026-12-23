@@ -28,6 +28,8 @@ namespace AutoJungle
         public readonly AnimalDef[] Offers = new AnimalDef[ShopAnimals];
         public readonly ItemDef[] ItemOffers = new ItemDef[ShopItems];
         public List<UnitSpec> Enemies;
+        /// <summary>Stats of every battle fought this run, oldest first.</summary>
+        public readonly List<BattleReport> Reports = new List<BattleReport>();
         /// <summary>Raised with the merged animal whenever three copies combine.</summary>
         public event Action<OwnedAnimal> Merged;
 

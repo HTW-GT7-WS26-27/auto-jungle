@@ -102,7 +102,7 @@ namespace AutoJungle
         public void ShowHelp(ScreenView from) { help.From = from; Show(help); }
         public void ShowTitle(int best) { title.Show(best); Show(title); }
         public void ShowPause() => Show(pause);
-        public void ShowResult(bool won, RunState.Payout pay, List<Unit> team, List<Unit> enemies) { result.Show(won, pay, team, enemies); Show(result); }
+        public void ShowResult(RunState.Payout pay, BattleReport report) { result.Show(pay, report); Show(result); }
         public void ShowDraft(List<RelicDef> relics) { draft.Show(relics); Show(draft); }
         public void ShowEnd(bool victory, int wins, int best) { end.Show(victory, wins, best); Show(end); }
     }

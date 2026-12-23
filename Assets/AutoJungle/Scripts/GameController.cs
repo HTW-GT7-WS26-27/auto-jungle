@@ -394,14 +394,15 @@ namespace AutoJungle
 
         void FinishBattle()
         {
-            var pay = Run.PayoutFor(lastWon); Run.FinishBattle(lastWon); SetPhase(Phase.Result);
+            var pay = Run.PayoutFor(lastWon); var report = BattleReport.From(Sim, Run.Battle, lastWon);
+            Run.FinishBattle(lastWon); Run.Reports.Add(report); SetPhase(Phase.Result);
             // A lost final boss is fought again, so its pip stays open.
             if (lastWon || Run.Battle != GameData.FinalBattle) History.Add(lastWon);
             if (Run.Wins > PlayerPrefs.GetInt("aj.best", 0)) PlayerPrefs.SetInt("aj.best", Run.Wins);
             UI.Refresh();
             if (Run.Hearts <= 0) End(false);
             else if (lastWon && Run.Battle == GameData.FinalBattle) End(true);
-            else UI.ShowResult(lastWon, pay, Sim.Units.Where(u => u.Side == 0).ToList(), Sim.Units.Where(u => u.Side == 1).ToList());
+            else UI.ShowResult(pay, report);
         }
 
         void End(bool victory)
