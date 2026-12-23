@@ -21,6 +21,8 @@ namespace AutoJungle
         MaterialPropertyBlock block;
         float pop = 1, popVel, flash, lunge, dying = -1, hop;
         Color flashColor; string clip; Vector3 lungeDir;
+        readonly System.Collections.Generic.List<SpriteRenderer> aura = new System.Collections.Generic.List<SpriteRenderer>();
+        int auraRings; Color auraColor;
 
         public float Height => size * 1.45f;
         public Vector3 Centre => transform.position + Vector3.up * (size * .7f);
@@ -38,6 +40,19 @@ namespace AutoJungle
         }
 
         public void SetSize(int star, bool boss) => size = boss ? 1.65f : .78f + .13f * (star - 1);
+
+        /// <summary>Glowing rings on the ground under the animal, to mark an upgrade. Zero rings hides them.</summary>
+        public void SetAura(SpriteRenderer prefab, int rings, Color color)
+        {
+            if (!prefab) rings = 0;
+            auraRings = rings; auraColor = color;
+            while (aura.Count < rings)
+            {
+                var r = Instantiate(prefab, transform); r.transform.localPosition = Vector3.up * (.02f + .005f * aura.Count);
+                r.transform.localRotation = Quaternion.Euler(90, 0, 0); aura.Add(r);
+            }
+            for (int i = 0; i < aura.Count; i++) aura[i].gameObject.SetActive(i < rings);
+        }
 
         public void Play(string name, float fade = .12f)
         {
@@ -74,6 +89,13 @@ namespace AutoJungle
                 shrink = Mathf.Max(0, 1 - dying * dying); y += Mathf.Sin(Mathf.Min(1, dying) * Mathf.PI) * .9f;
                 model.localRotation = Quaternion.Euler(-120 * dying, 0, 60 * dying);
                 if (dying >= 1) { Gone = true; gameObject.SetActive(false); return; }
+            }
+            for (int i = 0; i < auraRings; i++)
+            {
+                // Rings breathe out of step with each other, so two of them read as a ripple.
+                float wave = Mathf.Sin(Time.time * 3 + i * Mathf.PI);
+                aura[i].transform.localScale = Vector3.one * (size * (1.6f + .4f * i + .05f * wave) * shrink);
+                var c = auraColor; c.a = (.95f - .3f * i + .05f * wave) * shrink; aura[i].color = c;
             }
             model.position = transform.position + lungeDir * (Mathf.Sin(lunge * Mathf.PI) * .55f) + Vector3.up * y;
             model.localScale = new Vector3(2 - pop, pop, 2 - pop) * (size * shrink);

@@ -3220,6 +3220,7 @@ MonoBehaviour:
   arena: {fileID: 1740580807332827945}
   animals: {fileID: 1556944887}
   titleCast: {fileID: 692042823}
+  upgradeRing: {fileID: 7524614832150127052, guid: ab642803263743bab96e23a7e390f4a9, type: 3}
 --- !u!4 &415884543
 Transform:
   m_ObjectHideFlags: 0

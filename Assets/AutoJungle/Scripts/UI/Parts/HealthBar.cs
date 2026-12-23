@@ -11,13 +11,19 @@ namespace AutoJungle
         [SerializeField] Image health;
         [SerializeField] RectTransform shield, energy;
         [SerializeField] Color friend, enemy;
+        [Tooltip("Star picture for one, two and three stars")] [SerializeField] Sprite[] starSprites;
+        [Tooltip("Size of the star row for one, two and three stars")] [SerializeField] float[] starScales = { 1, 1.3f, 1.6f };
         int shown = -1;
 
         public void SetSide(bool isEnemy) => health.color = isEnemy ? enemy : friend;
 
         public void Show(int star, Unit unit)
         {
-            if (star != shown) stars.Set(shown = star);
+            if (star != shown)
+            {
+                stars.Set(shown = star); int i = Mathf.Clamp(star, 1, 3) - 1;
+                if (starSprites.Length > i) stars.Look(starSprites[i], starScales[i]);
+            }
             if (frame.activeSelf != (unit != null)) frame.SetActive(unit != null);
             if (unit == null) return;
             float full = Mathf.Max(unit.MaxHp, unit.Hp + unit.Shield), hp = Mathf.Clamp01(unit.Hp / full);

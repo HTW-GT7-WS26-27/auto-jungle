@@ -207,6 +207,14 @@ MonoBehaviour:
   energy: {fileID: 1890078003199019659}
   friend: {r: 0.37254903, g: 0.8509804, b: 0.49803922, a: 1}
   enemy: {r: 1, g: 0.41960785, b: 0.36862746, a: 1}
+  starSprites:
+  - {fileID: 21300000, guid: 5c91181799113752cb918e16f82e3010, type: 3}
+  - {fileID: 21300000, guid: 357af18be9d2676ada3ed268d6f7a643, type: 3}
+  - {fileID: 21300000, guid: cd3f4d0d6f131ce81a0b1f906e10fd06, type: 3}
+  starScales:
+  - 1
+  - 1.3
+  - 1.6
 --- !u!1 &2101548111333070572
 GameObject:
   m_ObjectHideFlags: 0
@@ -450,7 +458,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7801276914781369897, guid: c0013635b3816aa6ca15a507d7af0a7e, type: 3}
       propertyPath: m_Pivot.y
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7801276914781369897, guid: c0013635b3816aa6ca15a507d7af0a7e, type: 3}
       propertyPath: m_AnchorMax.x
@@ -510,7 +518,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7801276914781369897, guid: c0013635b3816aa6ca15a507d7af0a7e, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: 0
+      value: -20
       objectReference: {fileID: 0}
     - target: {fileID: 7801276914781369897, guid: c0013635b3816aa6ca15a507d7af0a7e, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x

@@ -24,6 +24,8 @@ namespace AutoJungle
         public static Color Trait(int i) => Hex(traits[i]);
         static readonly uint[] tiers = { 0x989AAF, 0x16BB77, 0x1C9FD7, 0xFFCC00 };
         public static Color Tier(int tier) => Hex(tiers[tier - 1]);
+        /// <summary>Marks an upgraded animal: its stars and the rings under its feet. One star gets no colour of its own.</summary>
+        public static Color Star(int star) => star >= 3 ? Gold : star == 2 ? Hex(0x3FA7E0) : Cream;
 
         /// <summary>Kenney skyboxes, with the ambient and sun colours that suit each.</summary>
         public static readonly (string Name, uint Ambient, uint Sun)[] Skies =

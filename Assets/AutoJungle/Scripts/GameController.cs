@@ -20,6 +20,7 @@ namespace AutoJungle
         [SerializeField] Arena arena;
         [Tooltip("Animals are placed under this")] [SerializeField] Transform animals;
         [Tooltip("The dancers on the title screen")] [SerializeField] GameObject titleCast;
+        [Tooltip("Ring drawn on the ground under two and three star animals")] [SerializeField] SpriteRenderer upgradeRing;
 
         public RunState Run { get; private set; }
         public Phase Phase { get; private set; }
@@ -103,11 +104,15 @@ namespace AutoJungle
 
         AnimalView Spawn(AnimalDef d) => Instantiate(catalog.Animal(d.Model), animals);
 
+        /// <summary>Sizes an animal for its stars and rings it if it is upgraded: one ring at two stars, two at three. A boss is big enough already.</summary>
+        void ShowStar(AnimalView v, int star, bool boss) { v.SetSize(star, boss); v.SetAura(upgradeRing, boss ? 0 : star - 1, Palette.Star(star)); }
+
         void SpawnEnemies()
         {
             foreach (var e in Run.Enemies)
             {
-                var v = Spawn(e.Def); v.Spec = e; v.SetSize(e.Star, e.Boss);
+                var v = Spawn(e.Def); v.Spec = e;
+                ShowStar(v, e.Star, e.Boss);
                 var p = BattleSim.CellPos(e.Cell, 1); v.Target = new Vector3(p.x, Arena.Floor, p.y); v.Facing = Vector3.back; v.Snap(); v.Pop(-.6f);
                 enemies.Add(v); UI.AddBar(v, true);
             }
@@ -132,7 +137,7 @@ namespace AutoJungle
                     v = Spawn(a.Def); v.Owned = a;
                     v.Target = Arena.SlotPos(a.Slot); v.Snap(); v.Pop(-.5f); mine[a] = v; UI.AddBar(v, false);
                 }
-                v.Spec = a.ToSpec(); v.Unit = null; v.SetSize(a.Star, false); v.Facing = Vector3.forward; v.Play("idle");
+                v.Spec = a.ToSpec(); v.Unit = null; ShowStar(v, a.Star, false); v.Facing = Vector3.forward; v.Play("idle");
                 if (v != dragged) v.Target = Arena.SlotPos(a.Slot);
             }
         }
