@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -11,8 +12,9 @@ namespace AutoJungle
         [SerializeField] Image health;
         [SerializeField] RectTransform shield, energy;
         [SerializeField] Color friend, enemy;
-        [Tooltip("One pip per training level, shown once the animal has been trained")] [SerializeField] GameObject training; [SerializeField] Image[] trainPips;
-        [SerializeField] Color trained, untrained;
+        [Tooltip("Arrow and number of times trained, shown once the animal has been trained")] [SerializeField] GameObject training;
+        [SerializeField] Image trainArrow; [SerializeField] TMP_Text trainCount;
+        [Tooltip("Colour while more training is possible, and once fully trained")] [SerializeField] Color trained, fullyTrained;
         [Tooltip("Star picture for one, two and three stars")] [SerializeField] Sprite[] starSprites;
         [Tooltip("Size of the star row for one, two and three stars")] [SerializeField] float[] starScales = { 1, 1.3f, 1.6f };
         int shown = -1, shownTrain = -1;
@@ -24,7 +26,7 @@ namespace AutoJungle
             if (train != shownTrain)
             {
                 shownTrain = train; training.SetActive(train > 0);
-                for (int i = 0; i < trainPips.Length; i++) trainPips[i].color = i < train ? trained : untrained;
+                var c = train >= GameData.MaxTrain ? fullyTrained : trained; trainArrow.color = c; trainCount.color = c; trainCount.text = train.ToString();
             }
             if (star != shown)
             {
