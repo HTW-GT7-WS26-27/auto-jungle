@@ -23,9 +23,10 @@ namespace AutoJungle
         public float AttackTimer, CastLock, StunT, SlowT, SlowAmt, HasteT, HasteAmt, MightT, MightAmt, PoisonT, PoisonDps, PoisonTick, TauntT;
         public Unit Taunter, Poisoner;
         public bool Moving, Revived;
-        /// <summary>Battle totals. Shield counts only what fit under the cap; energy counts what this unit gained for itself
+        /// <summary>Battle totals. Damage taken counts what shields absorbed too, so it matches the attacker's damage done.
+        /// Shield counts only what fit under the cap; energy counts what this unit gained for itself
         /// (attacking, being hit) plus what its ability gave allies.</summary>
-        public float DamageDone, HealingDone, ShieldDone, EnergyGained;
+        public float DamageDone, DamageTaken, HealingDone, ShieldDone, EnergyGained;
         public bool Alive => Hp > 0;
         public AnimalDef Def => Spec.Def;
         public float Radius => Spec.Boss ? 1f : 0.56f;
@@ -201,7 +202,7 @@ namespace AutoJungle
             float absorbed = Mathf.Min(dst.Shield, amount);
             dst.Shield -= absorbed; dst.Hp -= amount - absorbed;
             GainEnergy(dst, dst, 45 * amount / dst.MaxHp * (1 + dst.Mods.EnergyGain));
-            src.DamageDone += amount;
+            src.DamageDone += amount; dst.DamageTaken += amount;
             Emit(Ev.Damage, src, dst, amount, crit, ability);
             if (src.Alive && src.Mods.Lifesteal > 0 && (attack || ability)) Mend(src, src, amount * src.Mods.Lifesteal, false);
             if (dst.Hp > 0) return;

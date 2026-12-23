@@ -6,7 +6,7 @@ namespace AutoJungle
     /// <summary>What every animal did in one battle. The run keeps one per battle for the history tab in the shop.</summary>
     public class BattleReport
     {
-        public class Line { public AnimalDef Def; public int Star; public float Damage, Healed, Shield, Energy; }
+        public class Line { public AnimalDef Def; public int Star; public float Damage, Taken, Healed, Shield, Energy; }
 
         public int Battle; public bool Won;
         /// <summary>The heading over the enemy table: the boss's name, or "Enemies".</summary>
@@ -21,7 +21,7 @@ namespace AutoJungle
 
         static List<Line> Lines(BattleSim sim, int side) => sim.Units.Where(u => u.Side == side).Select(u => new Line
         {
-            Def = u.Def, Star = u.Spec.Star, Damage = u.DamageDone, Healed = u.HealingDone, Shield = u.ShieldDone, Energy = u.EnergyGained
+            Def = u.Def, Star = u.Spec.Star, Damage = u.DamageDone, Taken = u.DamageTaken, Healed = u.HealingDone, Shield = u.ShieldDone, Energy = u.EnergyGained
         }).OrderByDescending(l => l.Damage).ToList();
     }
 }

@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using TMPro;
 using UnityEngine;
 
@@ -13,16 +12,14 @@ namespace AutoJungle
 
         public void Show(BattleReport r, AssetCatalog catalog)
         {
-            // One scale for both teams, so the bars compare across them.
-            float best = Mathf.Max(1, r.Team.Concat(r.Enemies).Select(l => l.Damage).DefaultIfEmpty(0).Max());
-            Fill(team, r.Team, best, catalog); Fill(enemies, r.Enemies, best, catalog);
+            Fill(team, r.Team, catalog); Fill(enemies, r.Enemies, catalog);
             enemyHeading.text = r.Enemy;
         }
 
-        static void Fill(Transform box, List<BattleReport.Line> lines, float best, AssetCatalog catalog)
+        static void Fill(Transform box, List<BattleReport.Line> lines, AssetCatalog catalog)
         {
             var rows = Rows.Fill<ScoreRow>(box, lines.Count);
-            for (int i = 0; i < lines.Count; i++) rows[i].Set(lines[i], best, catalog.Icon(lines[i].Def.Model));
+            for (int i = 0; i < lines.Count; i++) rows[i].Set(lines[i], catalog.Icon(lines[i].Def.Model));
         }
     }
 }
