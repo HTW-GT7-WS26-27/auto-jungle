@@ -401,7 +401,7 @@ namespace AutoJungle
             UI.Refresh();
             if (Run.Hearts <= 0) End(false);
             else if (lastWon && Run.Battle == GameData.FinalBattle) End(true);
-            else UI.ShowResult(lastWon, pay, Sim.Units.Where(u => u.Side == 0).ToList());
+            else UI.ShowResult(lastWon, pay, Sim.Units.Where(u => u.Side == 0).ToList(), Sim.Units.Where(u => u.Side == 1).ToList());
         }
 
         void End(bool victory)

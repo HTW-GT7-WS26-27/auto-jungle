@@ -23,7 +23,9 @@ namespace AutoJungle
         public float AttackTimer, CastLock, StunT, SlowT, SlowAmt, HasteT, HasteAmt, MightT, MightAmt, PoisonT, PoisonDps, PoisonTick, TauntT;
         public Unit Taunter, Poisoner;
         public bool Moving, Revived;
-        public float DamageDone, HealingDone;
+        /// <summary>Battle totals. Shield counts only what fit under the cap; energy counts what this unit gained for itself
+        /// (attacking, being hit) plus what its ability gave allies.</summary>
+        public float DamageDone, HealingDone, ShieldDone, EnergyGained;
         public bool Alive => Hp > 0;
         public AnimalDef Def => Spec.Def;
         public float Radius => Spec.Boss ? 1f : 0.56f;
@@ -147,7 +149,7 @@ namespace AutoJungle
             if (u.AttackTimer > 0) return;
 
             u.AttackTimer = u.Def.Interval;
-            u.Energy += 12 * (1 + u.Mods.EnergyGain);
+            GainEnergy(u, u, 12 * (1 + u.Mods.EnergyGain));
             bool crit = rng.NextDouble() < .05 + u.Mods.Crit;
             float delay = u.Def.Melee ? .12f : (u.Target.Pos - u.Pos).magnitude / ProjectileSpeed;
             pending.Add(new Pending { At = Time + delay, Src = u, Dst = u.Target, Amount = CurrentAtk(u) * (crit ? 1.8f : 1), Crit = crit });
@@ -198,7 +200,7 @@ namespace AutoJungle
             if (Time > SuddenDeathAt) amount *= 1 + (Time - SuddenDeathAt) * .25f;
             float absorbed = Mathf.Min(dst.Shield, amount);
             dst.Shield -= absorbed; dst.Hp -= amount - absorbed;
-            dst.Energy += 45 * amount / dst.MaxHp * (1 + dst.Mods.EnergyGain);
+            GainEnergy(dst, dst, 45 * amount / dst.MaxHp * (1 + dst.Mods.EnergyGain));
             src.DamageDone += amount;
             Emit(Ev.Damage, src, dst, amount, crit, ability);
             if (src.Alive && src.Mods.Lifesteal > 0 && (attack || ability)) Mend(src, src, amount * src.Mods.Lifesteal, false);
@@ -209,6 +211,8 @@ namespace AutoJungle
             }
             else { dst.Hp = 0; dst.Shield = 0; Emit(Ev.Death, src, dst); }
         }
+
+        static void GainEnergy(Unit src, Unit dst, float amount) { dst.Energy += amount; src.EnergyGained += amount; }
 
         void Mend(Unit src, Unit dst, float amount, bool show = true)
         {
@@ -257,7 +261,8 @@ namespace AutoJungle
                 case Fx.Heal: Mend(u, t, e.Power * CurrentAtk(u) * power); break;
                 case Fx.HealHp: Mend(u, t, e.Power * u.MaxHp * power); break;
                 case Fx.Shield:
-                    float s = e.Power * u.MaxHp * power; t.Shield = Mathf.Min(t.Shield + s, t.MaxHp); Emit(Ev.Shield, u, t, s); break;
+                    float s = e.Power * u.MaxHp * power, before = t.Shield; t.Shield = Mathf.Min(t.Shield + s, t.MaxHp); u.ShieldDone += t.Shield - before;
+                    Emit(Ev.Shield, u, t, s); break;
                 case Fx.Stun:
                     // Bosses shrug off half of every stun.
                     t.StunT = Mathf.Max(t.StunT, e.Duration * (t.Spec.Boss ? .5f : 1)); Emit(Ev.Stun, u, t, e.Duration); break;
@@ -265,7 +270,7 @@ namespace AutoJungle
                 case Fx.Haste: t.HasteAmt = e.Power * power; t.HasteT = e.Duration; Emit(Ev.Buff, u, t); break;
                 case Fx.Might: t.MightAmt = e.Power * power; t.MightT = e.Duration; Emit(Ev.Buff, u, t); break;
                 case Fx.Poison: AddPoison(u, t, e.Power * CurrentAtk(u) * power, e.Duration); break;
-                case Fx.Energy: if (t != u) t.Energy += e.Power * power; break;
+                case Fx.Energy: if (t != u) GainEnergy(u, t, e.Power * power); break;
                 case Fx.Taunt: t.Taunter = u; t.TauntT = e.Duration; break;
                 case Fx.Leap:
                     u.Target = t;
