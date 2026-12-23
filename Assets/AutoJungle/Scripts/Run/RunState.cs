@@ -115,11 +115,21 @@ namespace AutoJungle
             return Add(i, slot);
         }
 
-        public bool BuyItem(int i)
+        /// <summary>Why shop item i cannot be bought now, or null. Pass an animal to check it has room too.</summary>
+        public string WhyNotBuyItem(int i, OwnedAnimal onto = null)
         {
             var item = ItemOffers[i];
-            if (item == null || Gold < ItemCost(item)) return false;
-            Gold -= ItemCost(item); Bag.Add(item); ItemOffers[i] = null; return true;
+            if (item == null) return "Sold out";
+            if (Gold < ItemCost(item)) return "Not enough gold";
+            if (onto != null && onto.Items.Count >= GameData.MaxItems) return "That animal already holds two items";
+            return null;
+        }
+
+        /// <summary>Buys shop item i straight onto an animal.</summary>
+        public bool BuyItem(int i, OwnedAnimal onto)
+        {
+            if (onto == null || !Animals.Contains(onto) || WhyNotBuyItem(i, onto) != null) return false;
+            var item = ItemOffers[i]; Gold -= ItemCost(item); onto.Items.Add(item); ItemOffers[i] = null; return true;
         }
 
         public bool ExpandCap()

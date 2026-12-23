@@ -1,6 +1,7 @@
 using System.Linq;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace AutoJungle
@@ -19,6 +20,14 @@ namespace AutoJungle
         GameController game;
 
         public void Init(GameController g) { game = g; train.OnClick(g.TrainSelected); sell.OnClick(g.SellSelected); }
+
+        /// <summary>The selected animal of yours, if the pointer is over one of its empty item slots.</summary>
+        public OwnedAnimal SlotTarget(PointerEventData e)
+        {
+            var own = game.Selected ? game.Selected.Owned : null; var hit = e.pointerCurrentRaycast.gameObject;
+            if (own == null || !gameObject.activeInHierarchy || !hit || !hit.transform.IsChildOf(items)) return null;
+            var slot = hit.GetComponentInParent<ItemSlot>(); return slot && slot.Empty ? own : null;
+        }
 
         public void Refresh()
         {
@@ -41,7 +50,7 @@ namespace AutoJungle
             for (int i = 0; i < slots.Length; i++)
             {
                 if (i < s.Items.Count) slots[i].Set(game.Catalog.Icon(s.Items[i].Icon), s.Items[i].Name, s.Items[i].Mods.Describe());
-                else slots[i].Set(null, "Empty item slot", "Drag an item here from your bag, onto the animal.");
+                else slots[i].Set(null, "Empty item slot", "Drag an item here from the shop or your bag to equip it.");
             }
             bool mine = own != null && game.Phase == Phase.Shop; train.gameObject.SetActive(mine); sell.gameObject.SetActive(mine); if (!mine) return;
             int cost = run.TrainCost(own); train.Text = cost < 0 ? "Fully trained" : $"Train +12% stats ({cost}g)"; train.Alt = cost < 0 || run.Gold < cost;

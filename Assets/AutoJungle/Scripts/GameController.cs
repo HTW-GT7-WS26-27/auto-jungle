@@ -42,7 +42,7 @@ namespace AutoJungle
         readonly List<AnimalView> enemies = new List<AnimalView>();
         readonly Dictionary<Unit, AnimalView> fighters = new Dictionary<Unit, AnimalView>();
         float tickDebt, endDelay; bool lastWon; AnimalView dragged; bool moved; Vector2 downAt;
-        int inspected = -1, draggedOffer = -1;
+        int inspected = -1, draggedOffer = -1, draggedItem = -1;
 
         /// <summary>Player setting: a click on a shop animal buys it. Otherwise a click shows its details and dragging it out buys it.</summary>
         public bool ClickToBuy
@@ -117,7 +117,7 @@ namespace AutoJungle
         void ClearBattle() { foreach (var v in enemies) Remove(v); enemies.Clear(); fighters.Clear(); Sim = null; effects.Clear(); }
         void ClearAll()
         {
-            ClearBattle(); foreach (var v in mine.Values) Remove(v); mine.Clear(); titleCast.SetActive(false); dragged = null; Selected = null; inspected = -1; CancelOffer();
+            ClearBattle(); foreach (var v in mine.Values) Remove(v); mine.Clear(); titleCast.SetActive(false); dragged = null; Selected = null; inspected = -1; CancelOffer(); CancelItemOffer();
         }
 
         /// <summary>Makes the scene match the owned animals.</summary>
@@ -185,7 +185,7 @@ namespace AutoJungle
             Bought(Run.BuyInto(i, slot));
         }
 
-        void CancelOffer() { if (draggedOffer < 0) return; draggedOffer = -1; arena.ShowMarkers(false, -1); UI.Carry(null); }
+        void CancelOffer() { if (draggedOffer < 0) return; draggedOffer = -1; arena.ShowMarkers(false, -1); UI.Carry((AnimalDef)null); }
 
         void OnMerged(OwnedAnimal a)
         {
@@ -193,14 +193,31 @@ namespace AutoJungle
             UI.Banner(a.Def.Name, a.Star == 3 ? "Reached three stars!" : "Reached two stars!", 1.2f);
         }
 
-        public void BuyItem(int i)
+        // ---- dragging an item out of the shop ----
+        /// <summary>A shop item was clicked: items are bought only by dragging, so say how.</summary>
+        public void ClickItemOffer(int i) { if (Shopping && Run.ItemOffers[i] != null) UI.Toast("Drag the item onto one of your animals to buy it"); }
+
+        public void DragItemOffer(int i)
         {
-            if (!Shopping) return;
-            if (!Run.BuyItem(i)) { Deny("Not enough gold"); return; }
-            Sfx.Play("buy"); UI.Refresh(); UI.PopGold();
+            if (!Shopping || Run.ItemOffers[i] == null) return;
+            var why = Run.WhyNotBuyItem(i); if (why != null) { Deny(why); return; }
+            CancelOffer(); UI.ClearHeld(); draggedItem = i; Sfx.Play("pick"); UI.Carry(Run.ItemOffers[i]);
         }
 
-        public void Reroll() { if (!Shopping) return; CancelOffer(); if (Run.Reroll()) { inspected = -1; Sfx.Play("reroll"); UI.Refresh(); UI.PopGold(); } else Deny("Not enough gold"); }
+        /// <summary>A dragged shop item was let go, over an empty item slot of <paramref name="slotOwner"/> or else wherever the pointer is.</summary>
+        public void DropItemOffer(Vector2 vp, bool overShop, OwnedAnimal slotOwner)
+        {
+            int i = draggedItem; if (i < 0) return;
+            CancelItemOffer(); if (!Shopping) return;
+            AnimalView target = null; if (slotOwner != null) mine.TryGetValue(slotOwner, out target); else if (!overShop) target = PickAt(vp);
+            if (!target || target.Owned == null) { if (!overShop) Deny("Drop it on one of your animals to buy it"); return; }
+            var why = Run.WhyNotBuyItem(i, target.Owned); if (why != null) { Deny(why); return; }
+            Run.BuyItem(i, target.Owned); UI.PopGold(); Equipped(target);
+        }
+
+        void CancelItemOffer() { if (draggedItem < 0) return; draggedItem = -1; UI.Carry((ItemDef)null); }
+
+        public void Reroll() { if (!Shopping) return; CancelOffer(); CancelItemOffer(); if (Run.Reroll()) { inspected = -1; Sfx.Play("reroll"); UI.Refresh(); UI.PopGold(); } else Deny("Not enough gold"); }
         public void ToggleFreeze() { if (!Shopping) return; Run.Frozen = !Run.Frozen; Sfx.Play("freeze"); UI.Refresh(); }
         public void Expand()
         {
@@ -267,8 +284,9 @@ namespace AutoJungle
         }
 
         /// <summary>A dragged item was let go. Over nothing, it stays in hand so the next click can place it.</summary>
-        public void DropItem(Vector2 vp, bool overShop)
+        public void DropItem(Vector2 vp, bool overShop, OwnedAnimal slotOwner)
         {
+            if (slotOwner != null && mine.TryGetValue(slotOwner, out var v)) { GiveHeld(v); return; }
             var over = PickAt(vp); if (over && over.Owned != null && !overShop) GiveHeld(over);
         }
 
@@ -277,15 +295,17 @@ namespace AutoJungle
             var item = UI.HeldItem; UI.ClearHeld();
             if (!v || v.Owned == null) return;
             if (!Run.Equip(item, v.Owned)) { Deny("That animal already holds two items"); return; }
-            Sfx.Play("equip"); Selected = v; inspected = -1; Changed(); v.Pop(.35f); effects.Burst(v.Centre, Palette.Blue, 14);
+            Equipped(v);
         }
+
+        void Equipped(AnimalView v) { Sfx.Play("equip"); Selected = v; inspected = -1; Changed(); v.Pop(.35f); effects.Burst(v.Centre, Palette.Blue, 14); }
 
         // ---- battle ----
         public void StartBattle()
         {
             if (!Shopping) return;
             if (Run.TeamCount == 0) { Deny("Put at least one animal on the green"); return; }
-            CancelOffer(); UI.ClearHeld(); if (dragged) { dragged.Dragging = false; dragged = null; } Sync();
+            CancelOffer(); CancelItemOffer(); UI.ClearHeld(); if (dragged) { dragged.Dragging = false; dragged = null; } Sync();
             Sim = Run.StartBattle(); tickDebt = 0; endDelay = 0; fighters.Clear();
             foreach (var u in Sim.Units)
             {
@@ -412,7 +432,7 @@ namespace AutoJungle
         public void TogglePause()
         {
             if (Phase != Phase.Shop && Phase != Phase.Battle) return;
-            CancelOffer(); Paused = !Paused; Sfx.Ducked = Paused; Sfx.Play(Paused ? "pause" : "resume"); ApplyTime();
+            CancelOffer(); CancelItemOffer(); Paused = !Paused; Sfx.Ducked = Paused; Sfx.Play(Paused ? "pause" : "resume"); ApplyTime();
             if (Paused) UI.ShowPause(); else UI.CloseScreen();
         }
     }

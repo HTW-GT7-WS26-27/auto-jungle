@@ -9,6 +9,9 @@ namespace AutoJungle
         [SerializeField] Image picture;
         [SerializeField] TooltipTrigger tip;
 
-        public void Set(Sprite icon, string title, string body) { picture.enabled = icon; picture.sprite = icon; tip.Set(title, body); }
+        /// <summary>Holds no picture, so an item can be dropped here.</summary>
+        public bool Empty { get; private set; }
+
+        public void Set(Sprite icon, string title, string body) { Empty = !icon; picture.enabled = icon; picture.sprite = icon; tip.Set(title, body); }
     }
 }

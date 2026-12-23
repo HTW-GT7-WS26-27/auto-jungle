@@ -55,7 +55,11 @@ namespace AutoJungle.EditorTools
                 }
                 if (best >= 0 && bs > 3) { run.Buy(best); Arrange(run); continue; }
                 int it = System.Array.FindIndex(run.ItemOffers, x => x != null && run.Gold >= run.ItemCost(x) + 2);
-                if (it >= 0) { run.BuyItem(it); continue; }
+                if (it >= 0)
+                {
+                    var onto = run.Team.Where(t => t.Items.Count < GameData.MaxItems).OrderByDescending(Value).FirstOrDefault();
+                    if (onto != null && run.BuyItem(it, onto)) continue;
+                }
                 if (run.Gold >= 3 + run.CapLevel && guard < 14) { run.Reroll(); continue; }
                 break;
             }

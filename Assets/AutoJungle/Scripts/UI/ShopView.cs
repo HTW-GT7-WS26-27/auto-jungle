@@ -23,7 +23,7 @@ namespace AutoJungle
             game = g; shownY = panel.anchoredPosition.y;
             reroll.OnClick(g.Reroll); freeze.OnClick(g.ToggleFreeze); expand.OnClick(g.Expand); fight.OnClick(g.StartBattle);
             for (int i = 0; i < animals.Length; i++) { int n = i; animals[i].Init(g, n); }
-            for (int i = 0; i < items.Length; i++) { int n = i; items[i].Init(() => g.BuyItem(n)); }
+            for (int i = 0; i < items.Length; i++) { int n = i; items[i].Init(g, n); }
             ShowSell(null, false);
         }
 

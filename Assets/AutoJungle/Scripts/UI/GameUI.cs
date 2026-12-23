@@ -57,10 +57,14 @@ namespace AutoJungle
 
         // ---- items held by the pointer ----
         public void PressItem(ItemDef item) { if (HeldItem == item) { Hold(null); return; } Hold(item); draggingItem = true; }
-        public void ReleaseItem(PointerEventData e) { if (!draggingItem) return; draggingItem = false; game.DropItem(Viewport(e), OverShop(e)); }
+        public void ReleaseItem(PointerEventData e) { if (!draggingItem) return; draggingItem = false; game.DropItem(Viewport(e), OverShop(e), SlotTarget(e)); }
         public void ClearHeld() => Hold(null);
         /// <summary>Shows a shop animal at the pointer while it is dragged, or nothing for null.</summary>
         public void Carry(AnimalDef d) { Hold(null); if (d != null) ShowGhost(d.Model, 1.5f); }
+        /// <summary>Shows a shop item at the pointer while it is dragged, or nothing for null.</summary>
+        public void Carry(ItemDef item) { Hold(null); if (item != null) ShowGhost(item.Icon, 1); }
+        /// <summary>The animal whose empty item slot in the inspector is under the pointer, or null.</summary>
+        public OwnedAnimal SlotTarget(PointerEventData e) => inspector.SlotTarget(e);
         /// <summary>Something is in hand, so tooltips stay out of the way.</summary>
         public bool Carrying => ghost.gameObject.activeSelf;
 
