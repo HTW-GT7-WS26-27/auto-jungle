@@ -30,6 +30,8 @@ namespace AutoJungle
             var slot = hit.GetComponentInParent<ItemSlot>(); return slot && slot.Empty ? own : null;
         }
 
+        static string Gloss(string g) => string.IsNullOrEmpty(g) ? "" : "\n" + g;
+
         public void Refresh()
         {
             var v = game.Selected; var offer = game.InspectedOffer; bool on = offer != null || v && v.Spec != null; gameObject.SetActive(on); if (!on) return;
@@ -41,18 +43,20 @@ namespace AutoJungle
             bool fielded = offer == null && (own == null || own.OnBoard);
             var counts = !fielded ? new int[GameData.CollectionCount] : own != null ? run.CollectionCounts : BattleSim.CountCollections(run.Enemies.Select(e => e.Def));
             var bonds = !fielded ? new List<Bond>() : (own != null ? run.TeamBonds : BattleSim.BondsOf(run.Enemies)).Where(b => b.Has(s.Cell)).ToList();
-            var m = BattleSim.TotalMods(s, counts, own != null || offer != null ? run.TeamMods : null, bonds.Select(b => b.Def));
+            var side = !fielded ? new List<UnitSpec> { s } : own != null ? run.Team.Select(a => a.ToSpec()).ToList() : run.Enemies;
+            var m = BattleSim.TotalMods(s, counts, own != null || offer != null ? run.TeamMods : null, bonds, fielded ? BattleSim.Shared(side.FirstOrDefault(x => x.Cell == s.Cell) ?? s, side) : null);
             health.Value = $"{BattleSim.MaxHpOf(s, m):0}"; attack.Value = $"{BattleSim.AtkOf(s, m):0}";
             speed.Value = $"{(1 + m.Haste) / d.Interval:0.00}"; reach.Value = d.Melee ? "Melee" : "Ranged";
             training.gameObject.SetActive(s.Train > 0); training.Value = $"{s.Train} of {GameData.MaxTrain}";
-            abilityName.text = d.AbilityName; abilityText.text = d.AbilityText + string.Concat(bonds.Select(b => $"\n<color=#2E9E8F><b>{b.Def.Name}:</b> {b.Def.Text}</color>"));
+            abilityName.text = d.Passive ? d.AbilityName + " <size=70%><color=#9AA3AD>(passive)</color></size>" : d.AbilityName;
+            abilityText.text = d.FullText(s.Star) + string.Concat(bonds.Select(b => $"\n<size=88%><color=#2E9E8F><b>{b.Def.Name}:</b> {b.Def.Text}</color></size>"));
 
             buyHint.gameObject.SetActive(offer != null); items.gameObject.SetActive(offer == null);
             if (offer != null) buyHint.text = run.Gold < d.Tier ? $"Costs {d.Tier} gold. You have {run.Gold}." : $"Drag onto a circle to buy ({d.Tier}g)";
-            var slots = Rows.Fill<ItemSlot>(items, own != null ? GameData.MaxItems : s.Items.Count);
+            var slots = Rows.Fill<ItemSlot>(items, own != null ? GameData.ItemSlots(d) : s.Items.Count);
             for (int i = 0; i < slots.Length; i++)
             {
-                if (i < s.Items.Count) slots[i].Set(game.Catalog.Icon(s.Items[i].Icon), s.Items[i].Name, s.Items[i].Mods.Describe());
+                if (i < s.Items.Count) slots[i].Set(game.Catalog.Icon(s.Items[i].Icon), s.Items[i].Name, s.Items[i].Description + Gloss(s.Items[i].Glossary));
                 else slots[i].Set(null, "Empty item slot", "Drag an item here from the shop or your bag to equip it.");
             }
             bool mine = own != null && game.Phase == Phase.Shop; train.gameObject.SetActive(mine); sell.gameObject.SetActive(mine); if (!mine) return;

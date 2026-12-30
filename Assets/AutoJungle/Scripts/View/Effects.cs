@@ -51,6 +51,25 @@ namespace AutoJungle
             b.From = from; b.To = to; b.Age = 0; b.Life = Mathf.Max(.05f, life); b.Arc = .25f + life; b.T.position = from; b.T.gameObject.SetActive(true);
         }
 
+        readonly List<SpriteRenderer> zoneRings = new List<SpriteRenderer>();
+
+        /// <summary>Draws the zones of the battle under way as pulsing rings on the ground. Null hides them all.</summary>
+        public void ShowZones(List<Zone> zones)
+        {
+            int n = zones?.Count ?? 0;
+            while (zoneRings.Count < n) { var r = Instantiate(ringPrefab, transform); r.name = "Zone"; zoneRings.Add(r); }
+            for (int i = 0; i < zoneRings.Count; i++)
+            {
+                var r = zoneRings[i]; bool on = i < n; if (r.gameObject.activeSelf != on) r.gameObject.SetActive(on);
+                if (!on) continue;
+                var z = zones[i];
+                var c = z.Kind == "stink" ? Palette.Poison : z.Kind == "mud" ? Palette.Hex(0x8B6A4A) : Palette.Blue;
+                c.a = Mathf.Clamp01(z.T * 2) * (.55f + .2f * Mathf.Sin(Time.time * 6 + i));
+                r.color = c; r.transform.position = new Vector3(z.Pos.x, .14f, z.Pos.y);
+                r.transform.localScale = Vector3.one * (z.Radius * 2 * (1 + .04f * Mathf.Sin(Time.time * 3 + i)));
+            }
+        }
+
         public void Clear()
         {
             foreach (var b in balls) { b.Life = -1; b.T.gameObject.SetActive(false); }

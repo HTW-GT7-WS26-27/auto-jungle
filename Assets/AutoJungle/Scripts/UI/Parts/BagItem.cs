@@ -15,7 +15,7 @@ namespace AutoJungle
         public void Set(GameUI owner, ItemDef i, Sprite icon)
         {
             ui = owner; item = i; picture.sprite = icon; ShowArmed(ui.HeldItem == i);
-            tip.Set(i.Name, i.Mods.Describe() + ".\nDrag it onto an animal, or click it and then click one.");
+            tip.Set(i.Name, i.Description + (i.Glossary != "" ? "\n" + i.Glossary : "") + "\nDrag it onto an animal, or click it and then click one.");
         }
         public void ShowArmed(bool on) { frame.sprite = on ? armed : normal; transform.localScale = Vector3.one * (on ? 1.1f : 1); }
         public ItemDef Item => item;

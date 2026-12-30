@@ -74,6 +74,25 @@ namespace AutoJungle
         public bool IsBoss => EnemyGen.IsBoss(Battle);
         public int CopiesOf(AnimalDef d, int star) => Animals.Count(a => a.Def == d && a.Star == star);
 
+        /// <summary>Keywords the animals on the green, and their items, create and pay off.</summary>
+        public (HashSet<Kw> Feeds, HashSet<Kw> Uses) TeamKeywords()
+        {
+            var feeds = new HashSet<Kw>(); var uses = new HashSet<Kw>();
+            foreach (var a in Team)
+            {
+                feeds.UnionWith(a.Def.Info.Feeds); uses.UnionWith(a.Def.Info.Uses);
+                foreach (var i in a.Items) { feeds.UnionWith(i.Feeds); uses.UnionWith(i.Uses); }
+            }
+            return (feeds, uses);
+        }
+
+        /// <summary>The keywords something would share with the team: what it pays off that the team creates, and what it creates that the team pays off.</summary>
+        public List<Kw> SharedKeywords(Kw[] feeds, Kw[] uses)
+        {
+            var (f, u) = TeamKeywords();
+            return uses.Where(f.Contains).Concat(feeds.Where(u.Contains)).Distinct().ToList();
+        }
+
         // ---- shop ----
         void RollShop()
         {
@@ -148,7 +167,7 @@ namespace AutoJungle
             if (item == null) return "Sold out";
             if (MustSell) return Blocked;
             if (Gold < ItemCost(item)) return "Not enough gold";
-            if (onto != null && onto.Items.Count >= GameData.MaxItems) return "That animal already holds two items";
+            if (onto != null && onto.Items.Count >= GameData.ItemSlots(onto.Def)) return "That animal has no free item slot";
             return null;
         }
 
@@ -184,7 +203,7 @@ namespace AutoJungle
 
         public bool Equip(ItemDef item, OwnedAnimal a)
         {
-            if (a.Items.Count >= GameData.MaxItems || !Bag.Remove(item)) return false;
+            if (a.Items.Count >= GameData.ItemSlots(a.Def) || !Bag.Remove(item)) return false;
             a.Items.Add(item); return true;
         }
 
@@ -225,7 +244,7 @@ namespace AutoJungle
             foreach (var o in same.Skip(1).Take(2))
             {
                 Animals.Remove(o); keep.Train = Math.Max(keep.Train, o.Train);
-                foreach (var it in o.Items) { if (keep.Items.Count < GameData.MaxItems) keep.Items.Add(it); else Bag.Add(it); }
+                foreach (var it in o.Items) { if (keep.Items.Count < GameData.ItemSlots(keep.Def)) keep.Items.Add(it); else Bag.Add(it); }
             }
             var further = TryMerge(keep);
             if (further == null) Merged?.Invoke(keep);
@@ -235,7 +254,7 @@ namespace AutoJungle
         // ---- battles ----
         public BattleSim StartBattle() => StartBattle(Rng.Next());
         /// <summary>Starts the battle with a given seed: the same team, enemies and seed always fight the same way.</summary>
-        public BattleSim StartBattle(int seed) => new BattleSim(Team.Select(a => a.ToSpec()).ToList(), Enemies, TeamMods, seed);
+        public BattleSim StartBattle(int seed) => new BattleSim(Team.Select(a => a.ToSpec()).ToList(), Enemies, TeamMods, seed, Gold);
 
         public struct Payout { public int Base, Win, Interest, Relics; public int Total => Base + Win + Interest + Relics; }
 

@@ -12,6 +12,7 @@ namespace AutoJungle
         [SerializeField] CanvasGroup group;
         [SerializeField] Image picture;
         [SerializeField] GameObject content;
+        [Tooltip("Shown when the item shares a keyword with your team")] [SerializeField] GameObject synergyGlow;
         [SerializeField] TMP_Text itemName, effect, cost;
         [SerializeField] TooltipTrigger tip;
 
@@ -27,8 +28,10 @@ namespace AutoJungle
         {
             bool sold = item == null; content.SetActive(!sold); button.interactable = !sold; tip.enabled = !sold;
             group.alpha = sold ? .25f : run.Gold < run.ItemCost(item) ? .62f : 1; if (sold) return;
-            picture.sprite = catalog.Icon(item.Icon); itemName.text = item.Name; effect.text = item.Mods.Describe(); cost.text = run.ItemCost(item).ToString();
-            tip.Set(item.Name, "Drag it onto one of your animals, or onto an empty item slot, to buy it.");
+            picture.sprite = catalog.Icon(item.Icon); itemName.text = item.Name; effect.text = item.CardText; cost.text = run.ItemCost(item).ToString();
+            var shared = run.SharedKeywords(item.Feeds, item.Uses); if (synergyGlow) synergyGlow.SetActive(shared.Count > 0);
+            tip.Set(item.Name, item.Description + AnimalCard.Synergy(shared) + (item.Glossary != "" ? "\n" + item.Glossary : "")
+                + "\n<color=#9AA3AD>Drag it onto one of your animals, or onto an empty item slot, to buy it.</color>");
         }
     }
 }

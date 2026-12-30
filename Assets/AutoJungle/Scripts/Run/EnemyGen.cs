@@ -10,8 +10,8 @@ namespace AutoJungle
         public static bool IsBoss(int battle) => battle % 4 == 0;
 
         // Tuning knobs. Check changes with the menu AutoJungle > Simulate Balance.
-        static float HpScale(int b) => .02f + .014f * (b - 1) + (b > GameData.FinalBattle ? .22f * (b - GameData.FinalBattle) : 0);
-        static float AtkScale(int b) => .02f + .010f * (b - 1) + (b > GameData.FinalBattle ? .16f * (b - GameData.FinalBattle) : 0);
+        static float HpScale(int b) => .02f + .022f * (b - 1) + (b > GameData.FinalBattle ? .22f * (b - GameData.FinalBattle) : 0);
+        static float AtkScale(int b) => .02f + .016f * (b - 1) + (b > GameData.FinalBattle ? .16f * (b - GameData.FinalBattle) : 0);
 
         static readonly string[] Bosses = { "hog", "panda", "lion", "polar", "elephant" };
 
@@ -56,7 +56,7 @@ namespace AutoJungle
             for (int i = 0; i < battle / 3; i++)
             {
                 var u = team[rng.Next(team.Count)];
-                if (u.Items.Count < GameData.MaxItems) u.Items.Add(GameData.Items[rng.Next(GameData.Items.Length)]);
+                if (u.Items.Count < GameData.ItemSlots(u.Def)) u.Items.Add(GameData.Items[rng.Next(GameData.Items.Length)]);
             }
             foreach (var u in team) u.Extra.Add(new Mods { Hp = HpScale(battle), Atk = AtkScale(battle) });
             Place(team, rng);

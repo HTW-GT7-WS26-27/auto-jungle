@@ -40,6 +40,8 @@ namespace AutoJungle
         Material sky;
         readonly Dictionary<OwnedAnimal, AnimalView> mine = new Dictionary<OwnedAnimal, AnimalView>();
         readonly List<AnimalView> enemies = new List<AnimalView>();
+        /// <summary>Helpers made during the battle under way.</summary>
+        readonly List<AnimalView> summoned = new List<AnimalView>();
         readonly Dictionary<Unit, AnimalView> fighters = new Dictionary<Unit, AnimalView>();
         float tickDebt, endDelay; bool lastWon; AnimalView dragged; bool moved; Vector2 downAt;
         int inspected = -1, draggedOffer = -1, draggedItem = -1;
@@ -171,7 +173,11 @@ namespace AutoJungle
         }
 
         void Remove(AnimalView v) { if (Selected == v) Selected = null; UI.RemoveBar(v); Destroy(v.gameObject); }
-        void ClearBattle() { foreach (var v in enemies) Remove(v); enemies.Clear(); fighters.Clear(); Sim = null; effects.Clear(); }
+        void ClearBattle()
+        {
+            foreach (var v in enemies.Concat(summoned)) Remove(v);
+            enemies.Clear(); summoned.Clear(); fighters.Clear(); Sim = null; effects.Clear(); effects.ShowZones(null);
+        }
         void ClearAll()
         {
             ClearBattle(); foreach (var v in mine.Values) Remove(v); mine.Clear(); titleCast.SetActive(false); dragged = null; Selected = null; inspected = -1; CancelOffer(); CancelItemOffer();
@@ -364,7 +370,7 @@ namespace AutoJungle
         {
             var item = UI.HeldItem; UI.ClearHeld();
             if (!v || v.Owned == null) return;
-            if (!Run.Equip(item, v.Owned)) { Deny("That animal already holds two items"); return; }
+            if (!Run.Equip(item, v.Owned)) { Deny("That animal has no free item slot"); return; }
             Equipped(v);
         }
 
@@ -416,9 +422,12 @@ namespace AutoJungle
                     if (!u.Alive) continue;
                     if (u.Moving) Sfx.Play("step", .22f);
                     v.Target = new Vector3(u.Pos.x, Arena.Floor, u.Pos.y);
-                    if (u.Target != null) { var d = u.Target.Pos - u.Pos; v.Facing = new Vector3(d.x, 0, d.y); }
-                    v.Play(u.StunT > 0 ? "static" : u.Moving ? (u.Def.Speed > 3 ? "run" : "walk") : "idle");
+                    if (u.Target != null && !u.Def.Fixed) { var d = u.Target.Pos - u.Pos; v.Facing = new Vector3(d.x, 0, d.y); }
+                    v.Play(u.Disabled ? "static" : u.Moving ? (u.Def.Speed > 3 ? "run" : "walk") : "idle");
+                    v.Ghost = u.Has(St.Hidden);
+                    if (u.Has(St.Frozen)) v.Flash(Palette.Hex(0x9ADCF5), .55f);
                 }
+                effects.ShowZones(Sim.Zones);
                 if (Sim.Winner >= 0) BattleOver();
             }
             else if ((endDelay -= Time.unscaledDeltaTime) <= 0) FinishBattle();
@@ -431,9 +440,23 @@ namespace AutoJungle
             UI.TickOverlay(Time.unscaledDeltaTime * (Paused ? 0 : 1));
         }
 
+        /// <summary>Gives a helper made during the battle its own view.</summary>
+        void ShowSummon(Unit u)
+        {
+            var v = Spawn(u.Def); v.Spec = u.Spec; v.Unit = u; v.SetSize(1, false, u.Def.Id == "chickling" ? .6f : 1);
+            v.Target = new Vector3(u.Pos.x, Arena.Floor, u.Pos.y); v.Facing = u.Side == 0 ? Vector3.forward : Vector3.back; v.Snap(); v.Pop(.5f);
+            summoned.Add(v); fighters[u] = v; UI.AddBar(v, u.Side == 1);
+            effects.Burst(v.Centre, Palette.Gold, 8); Sfx.Play("buy", .1f);
+        }
+
         void Draw(BattleEvent e)
         {
-            fighters.TryGetValue(e.Src ?? e.Dst, out var src); var dst = e.Dst != null ? fighters[e.Dst] : null;
+            if (e.Type == Ev.Summon) { ShowSummon(e.Dst); return; }
+            AnimalView src = null, dst = null;
+            if (e.Src != null) fighters.TryGetValue(e.Src, out src);
+            if (e.Dst != null) fighters.TryGetValue(e.Dst, out dst);
+            src ??= dst;
+            if (!dst && e.Dst != null || !src && e.Type != Ev.Area) return;
             switch (e.Type)
             {
                 case Ev.Attack:
@@ -456,8 +479,15 @@ namespace AutoJungle
                     src.Pop(.45f); src.Hop(.8f); src.Play("positive"); UI.Number(src.Centre + Vector3.up * .5f, e.Src.Def.AbilityName, Palette.Gold, 25);
                     effects.Shockwave(src.transform.position, 1.1f, Palette.Trait(GameData.TraitIndex(e.Src.Def.Role))); Sfx.Play("cast"); break;
                 case Ev.Area: effects.Shockwave(new Vector3(e.Pos.x, 0, e.Pos.y), e.Value + .4f, Palette.Trait(GameData.TraitIndex(e.Src.Def.Tribe)), .5f); rig.Shake(.3f); Sfx.Play("area"); break;
-                case Ev.Leap: src.Hop(1); effects.Burst(src.Centre, Palette.Cream, 8); Sfx.Play("leap"); break;
-                case Ev.Revive: UI.Number(dst.Centre, "Second wind!", Palette.Heal, 30); effects.Shockwave(dst.transform.position, 1.6f, Palette.Heal); dst.Pop(.6f); Sfx.Play("revive"); break;
+                case Ev.Leap: src.Hop(e.Src == e.Dst ? .5f : 1); effects.Burst(src.Centre, Palette.Cream, 8); Sfx.Play("leap"); break;
+                case Ev.Status:
+                    var (label, hex) = Statuses.Look(e.Status);
+                    if (label != null) UI.Number(dst.Centre, label, Palette.Hex(System.Convert.ToUInt32(hex, 16)), 22);
+                    if (e.Status == St.Stun || e.Status == St.Frozen || e.Status == St.Sleep) Sfx.Play("stun", .2f);
+                    break;
+                case Ev.Text: UI.Number(dst.Centre + Vector3.up * .3f, e.Text, Palette.Hex(System.Convert.ToUInt32(e.Hex, 16)), 24); break;
+                case Ev.Vanish: dst.Die(); effects.Burst(dst.Centre, Palette.Cream, 6, 2); break;
+                case Ev.Revive: if (dst.Gone || !dst.gameObject.activeSelf) dst.Revive(); UI.Number(dst.Centre, "Back up!", Palette.Heal, 30); effects.Shockwave(dst.transform.position, 1.6f, Palette.Heal); dst.Pop(.6f); Sfx.Play("revive"); break;
                 case Ev.Death: dst.Die(); effects.Burst(dst.Centre, Palette.Cream, 14, 3.5f, .34f); rig.Shake(e.Dst.Spec.Boss ? 1 : .35f); Sfx.Play("death"); break;
             }
         }

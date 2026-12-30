@@ -10,6 +10,8 @@ namespace AutoJungle
         [System.NonSerialized] public OwnedAnimal Owned; [System.NonSerialized] public UnitSpec Spec; [System.NonSerialized] public Unit Unit;
         [System.NonSerialized] public Vector3 Target, Facing = Vector3.forward;
         [System.NonSerialized] public bool Dragging;
+        /// <summary>Drawn small and sunk into the ground, for a Hidden animal.</summary>
+        [System.NonSerialized] public bool Ghost;
         public bool Gone { get; private set; }
 
         [SerializeField] Transform model;
@@ -19,7 +21,7 @@ namespace AutoJungle
         [SerializeField] float size = .78f;
         [SerializeField] string startClip = "idle";
         MaterialPropertyBlock block;
-        float pop = 1, popVel, flash, lunge, dying = -1, hop;
+        float pop = 1, popVel, flash, lunge, dying = -1, hop, ghost;
         Color flashColor; string clip; Vector3 lungeDir;
 
         public float Height => size * 1.45f;
@@ -28,23 +30,24 @@ namespace AutoJungle
         void Awake()
         {
             block = new MaterialPropertyBlock(); Target = transform.position; Facing = transform.forward;
-            foreach (AnimationState s in anim) s.wrapMode = Gesture(s.name) ? WrapMode.Once : WrapMode.Loop;
+            if (anim) foreach (AnimationState s in anim) s.wrapMode = Gesture(s.name) ? WrapMode.Once : WrapMode.Loop;
         }
 
         void OnEnable()
         {
             clip = null; Play(startClip);
-            foreach (AnimationState s in anim) if (s.name == startClip) s.normalizedTime = Random.value;
+            if (anim) foreach (AnimationState s in anim) if (s.name == startClip) s.normalizedTime = Random.value;
         }
 
-        public void SetSize(int star, bool boss) => size = boss ? 1.65f : .78f + .13f * (star - 1);
+        /// <summary>Size by star level. <paramref name="factor"/> shrinks summons such as Chicklings.</summary>
+        public void SetSize(int star, bool boss, float factor = 1) => size = (boss ? 1.65f : .78f + .13f * (star - 1)) * factor;
 
         /// <summary>One-shot clips, which play once and restart when asked again.</summary>
         static bool Gesture(string clipName) => clipName == "positive" || clipName == "negative";
 
         public void Play(string name, float fade = .12f)
         {
-            if (clip == name && !Gesture(name)) return;
+            if (!anim || clip == name && !Gesture(name)) return;
             clip = name;
             if (Gesture(name)) anim.Rewind(name);
             anim.CrossFade(name, fade);
@@ -54,7 +57,12 @@ namespace AutoJungle
         public void Flash(Color c, float strength = 1) { flashColor = c; flash = strength; }
         public void Lunge(Vector3 dir) { lungeDir = dir.normalized; lunge = 1; }
         public void Hop(float height = 1) => hop = height;
-        public void Die() { dying = 0; bubble.SetActive(false); }
+        public void Die() { dying = 0; if (bubble) bubble.SetActive(false); }
+        /// <summary>Back from the dead: a revival or regrowth.</summary>
+        public void Revive()
+        {
+            dying = -1; Gone = false; gameObject.SetActive(true); model.localRotation = Quaternion.identity; Pop(.6f); Hop(1);
+        }
         public void Snap() { transform.position = Target; transform.rotation = Quaternion.LookRotation(Facing); }
 
         void Update()
@@ -69,8 +77,9 @@ namespace AutoJungle
             popVel += (1 - pop) * 320 * dt; popVel *= Mathf.Exp(-13 * dt); pop += popVel * dt;
             lunge = Mathf.MoveTowards(lunge, 0, dt * 4.5f);
             hop = Mathf.MoveTowards(hop, 0, dt * 2.2f);
-            float y = Mathf.Sin(hop * Mathf.PI) * .6f + (Dragging ? .5f : 0);
-            float shrink = 1;
+            ghost = Mathf.MoveTowards(ghost, Ghost ? 1 : 0, dt * 5);
+            float y = Mathf.Sin(hop * Mathf.PI) * .6f + (Dragging ? .5f : 0) - ghost * size * .5f;
+            float shrink = 1 - ghost * .45f;
             if (dying >= 0)
             {
                 dying += dt * 2.4f;
@@ -87,6 +96,7 @@ namespace AutoJungle
                 block.SetColor(BaseColor, Color.Lerp(Color.white, flashColor * 2.2f, flash));
                 foreach (var r in renderers) r.SetPropertyBlock(flash > 0 ? block : null);
             }
+            if (!bubble) return;
             if (Unit == null) bubble.SetActive(false);
             if (Unit != null && dying < 0)
             {

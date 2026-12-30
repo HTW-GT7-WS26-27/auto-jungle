@@ -31,7 +31,7 @@ namespace AutoJungle
             for (int i = 0; i < icons.Length; i++)
             {
                 var a = members[i]; icons[i].sprite = catalog.Icon(a.Model);
-                icons[i].GetComponent<TooltipTrigger>().Set($"{a.Name} ({a.Role}, {a.Tier}g)", $"<b>{a.AbilityName}:</b> {a.AbilityText}");
+                icons[i].GetComponent<TooltipTrigger>().Set($"{a.Name} ({a.Role}, {a.Tier}g)", $"<b>{a.AbilityName}:</b> {a.FullText()}");
             }
         }
     }

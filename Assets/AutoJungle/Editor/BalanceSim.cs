@@ -101,14 +101,14 @@ namespace AutoJungle.EditorTools
                 int it = System.Array.FindIndex(run.ItemOffers, x => x != null && run.Gold >= run.ItemCost(x) + 2);
                 if (it >= 0)
                 {
-                    var onto = run.Team.Where(t => t.Items.Count < GameData.MaxItems).OrderByDescending(Value).FirstOrDefault();
+                    var onto = run.Team.Where(t => t.Items.Count < GameData.ItemSlots(t.Def)).OrderByDescending(Value).FirstOrDefault();
                     if (onto != null && run.BuyItem(it, onto)) continue;
                 }
                 if (run.Gold >= 3 + run.CapLevel && guard < 14) { run.Reroll(); continue; }
                 break;
             }
             Arrange(run);
-            foreach (var item in run.Bag.ToList()) { var a = run.Team.Where(t => t.Items.Count < GameData.MaxItems).OrderByDescending(Value).FirstOrDefault(); if (a != null) run.Equip(item, a); }
+            foreach (var item in run.Bag.ToList()) { var a = run.Team.Where(t => t.Items.Count < GameData.ItemSlots(t.Def)).OrderByDescending(Value).FirstOrDefault(); if (a != null) run.Equip(item, a); }
             while (run.Battle > 3) { var a = run.Team.Where(t => run.TrainCost(t) > 0).OrderBy(t => run.TrainCost(t)).ThenByDescending(Value).FirstOrDefault(); if (a == null || !run.Train(a)) break; }
         }
 

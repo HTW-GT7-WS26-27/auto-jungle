@@ -21,7 +21,8 @@ namespace AutoJungle.EditorTools
         public static void UpdateContent()
         {
             var catalog = AssetDatabase.LoadAssetAtPath<AssetCatalog>(Root + "Data/AssetCatalog.asset");
-            catalog.Animals = GameData.Animals.Select(a => AnimalPrefab(a.Model)).Where(v => v).ToList();
+            catalog.Animals = GameData.Animals.Select(a => AnimalPrefab(a.Model))
+                .Concat(Summons.Select(s => SummonPrefab(s.Key, s.Value))).Where(v => v).ToList();
             // Items are food, relics are mini-golf pieces.
             catalog.Icons = GameData.Animals.Select(a => Icon(a.Model, Pets, true))
                 .Concat(GameData.Items.Select(i => i.Icon).Distinct().Select(i => Icon(i, Food, false)))
@@ -31,6 +32,29 @@ namespace AutoJungle.EditorTools
             catalog.Sounds = Sounds.All.Values.SelectMany(c => c.Clips).Distinct().Where(n => { if (!clips.ContainsKey(n)) Debug.LogError($"No sound named '{n}' in the packs."); return clips.ContainsKey(n); }).Select(n => Load<AudioClip>(clips[n])).ToList();
             EditorUtility.SetDirty(catalog); AssetDatabase.SaveAssets();
             Debug.Log($"AutoJungle: {catalog.Animals.Count} animals, {catalog.Icons.Count} icons, {catalog.Sounds.Count} sounds, {catalog.Skies.Count} skies.");
+        }
+
+        /// <summary>Models for summons that are not animals: name in the catalog, then the food-kit model it is made from.</summary>
+        static readonly Dictionary<string, string> Summons = new Dictionary<string, string> { ["summon-egg"] = "egg", ["summon-dam"] = "barrel" };
+
+        /// <summary>A summon is an AnimalView with a still model: no clips, so it only bobs, flashes and pops.</summary>
+        static AnimalView SummonPrefab(string name, string food)
+        {
+            string path = AnimalPrefabs + name + ".prefab"; var done = AssetDatabase.LoadAssetAtPath<AnimalView>(path); if (done) return done;
+            var source = Load<GameObject>(Food + food + ".glb"); if (!source) return null;
+            var root = new GameObject(name); var view = root.AddComponent<AnimalView>();
+            // The view sets the scale of "Model" itself, so the food model sits inside it, sized to about a pet's height.
+            var body = new GameObject("Model"); body.transform.SetParent(root.transform, false);
+            var piece = (GameObject)PrefabUtility.InstantiatePrefab(source, body.transform);
+            var bounds = piece.GetComponentsInChildren<Renderer>().Select(r => r.bounds).Aggregate((a, b) => { a.Encapsulate(b); return a; });
+            piece.transform.localScale = Vector3.one * (1.1f / Mathf.Max(.01f, bounds.size.y));
+            var shield = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(Root + "Prefabs/Effects/Ring.prefab"), root.transform);
+            shield.name = "Shield"; shield.GetComponent<SpriteRenderer>().color = Palette.Shield; shield.SetActive(false);
+            var so = new SerializedObject(view); so.FindProperty("model").objectReferenceValue = body.transform; so.FindProperty("bubble").objectReferenceValue = shield;
+            var renderers = body.GetComponentsInChildren<Renderer>(); var list = so.FindProperty("renderers"); list.arraySize = renderers.Length;
+            for (int i = 0; i < renderers.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = renderers[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, path); Object.DestroyImmediate(root); return prefab.GetComponent<AnimalView>();
         }
 
         static T Load<T>(string path) where T : Object { var a = AssetDatabase.LoadAssetAtPath<T>(path); if (!a) Debug.LogError("Missing asset: " + path); return a; }

@@ -19,7 +19,7 @@ namespace AutoJungle
             Team = Lines(sim, 0), Enemies = Lines(sim, 1)
         };
 
-        static List<Line> Lines(BattleSim sim, int side) => sim.Units.Where(u => u.Side == side).Select(u => new Line
+        static List<Line> Lines(BattleSim sim, int side) => sim.Units.Where(u => u.Side == side && !u.Summon).Select(u => new Line
         {
             Def = u.Def, Star = u.Spec.Star, Damage = u.DamageDone, Taken = u.DamageTaken, Healed = u.HealingDone, Shield = u.ShieldDone, Energy = u.EnergyGained
         }).OrderByDescending(l => l.Damage).ToList();

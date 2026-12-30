@@ -191,7 +191,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: <b>Give items</b> by dragging them from the shop onto an animal. Each can hold two.
+  m_text: <b>Give items</b> by dragging them from the shop onto an animal. Each can hold two, the Donkey three. Many items feed or pay off a keyword.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -488,7 +488,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: <b>Upgrade</b> by collecting three copies of an animal to raise its star, or select one and pay to train it.
+  m_text: <b>Upgrade</b> by collecting three copies of an animal to raise its star, or select one and pay to train it. At three stars an animal's ability gains a twist (listed under "3 stars" in its description).
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -808,7 +808,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: <b>Fight!</b> Animals act on their own. They gain energy as they fight and use their ability when it is full.
+  m_text: <b>Fight!</b> Animals act on their own and use their ability when their energy is full. Abilities create <b>keywords</b> such as Poison, Soak, Freeze, Prey and Summons that other animals build on. Hover an ability to see what its keywords do; a teal glow in the shop marks animals and items that work with your team.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

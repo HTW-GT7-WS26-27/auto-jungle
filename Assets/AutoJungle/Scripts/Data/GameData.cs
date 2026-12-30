@@ -24,130 +24,106 @@ namespace AutoJungle
         // Mythic animals start a little above a two-star tier-4 animal (1.95 x 1.8) and can still be trained.
         static readonly float[] TierScale = { 1f, 1.25f, 1.55f, 1.95f, 4f };
 
-        static AnimalDef A(string id, string name, int tier, Tribe tribe, Role role, float energy,
-            string ability, string text, params Effect[] fx)
+        static AnimalDef A(string id, string name, int tier, Tribe tribe, Role role, float energy, float hp = 1, float atk = 1)
         {
             var s = RoleStats[(int)role]; float k = TierScale[tier - 1];
             return new AnimalDef
             {
                 Id = id, Name = name, Tier = tier, Tribe = tribe, Role = role, EnergyCost = energy,
-                AbilityName = ability, AbilityText = text, Effects = fx,
-                Hp = s[0] * k, Atk = s[1] * k, Interval = s[2], Range = s[3], Speed = s[4]
+                Hp = s[0] * k * hp, Atk = s[1] * k * atk, Interval = s[2], Range = s[3], Speed = s[4]
             };
         }
 
+        /// <summary>Every animal. What each one does is in <see cref="Abilities"/>, under its id.</summary>
         public static readonly AnimalDef[] Animals =
         {
-            // ---- Homestead: farm animals and pets ----
-            A("pig", "Pig", 1, Tribe.Homestead, Role.Guardian, 80, "Mud Bath", "Heals itself for 25% of its max health.",
-                new Effect(Fx.HealHp, Who.Self, .25f)),
-            A("chick", "Chick", 1, Tribe.Homestead, Role.Ranger, 70, "Egg Barrage", "Pelts 3 random enemies for 160% attack.",
-                new Effect(Fx.Damage, Who.RandomEnemies, 1.6f)),
-            A("mouse", "Mouse", 1, Tribe.Homestead, Role.Striker, 70, "Nibble Frenzy", "Bites its target for 180% attack and gains 40% attack speed for 3s.",
-                new Effect(Fx.Damage, Who.Target, 1.8f), new Effect(Fx.Haste, Who.Self, .4f, 3f)),
-            A("dog", "Dog", 2, Tribe.Homestead, Role.Striker, 85, "Pack Howl", "The whole team gains 22% attack for 4s.",
-                new Effect(Fx.Might, Who.AllAllies, .22f, 4f)),
-            A("cow", "Cow", 2, Tribe.Homestead, Role.Mystic, 70, "Fresh Milk", "Heals the weakest ally for 450% attack.",
-                new Effect(Fx.Heal, Who.LowestAlly, 4.5f)),
-            A("goat", "Goat", 2, Tribe.Homestead, Role.Guardian, 80, "Headbutt", "Butts enemies around its target for 160% attack, stuns them for 1s and shields itself for 15%.",
-                new Effect(Fx.Damage, Who.TargetArea, 1.6f, 0, 1.4f), new Effect(Fx.Stun, Who.TargetArea, 0, 1f, 1.4f), new Effect(Fx.Shield, Who.Self, .15f)),
-            A("parrot", "Parrot", 3, Tribe.Homestead, Role.Ranger, 85, "Piercing Squawk", "Hits every enemy for 110% attack and slows by 20%.",
-                new Effect(Fx.Damage, Who.AllEnemies, 1.1f), new Effect(Fx.Slow, Who.AllEnemies, .2f, 2.5f)),
-            A("hamster", "Hamster", 3, Tribe.Homestead, Role.Mystic, 80, "Seed Stash", "Gives the team 20 energy and heals the weakest ally for 350% attack.",
-                new Effect(Fx.Energy, Who.AllAllies, 20), new Effect(Fx.Heal, Who.LowestAlly, 3.5f)),
-            A("cat", "Cat", 4, Tribe.Homestead, Role.Striker, 65, "Pounce", "Leaps to the farthest enemy and strikes for 400% attack.",
-                new Effect(Fx.Leap, Who.Farthest), new Effect(Fx.Damage, Who.Target, 4f)),
-            A("donkey", "Donkey", 4, Tribe.Homestead, Role.Guardian, 90, "Mule Kick", "Kicks nearby enemies for 280% attack, stuns them for 1.3s and heals itself for 18% of its max health.",
-                new Effect(Fx.Damage, Who.SelfArea, 2.8f, 0, 2.4f), new Effect(Fx.Stun, Who.SelfArea, 0, 1.3f, 2.4f), new Effect(Fx.HealHp, Who.Self, .18f)),
+            // ---- Homestead: brood and care ----
+            A("pig", "Pig", 1, Tribe.Homestead, Role.Guardian, 80),
+            A("chick", "Chick", 1, Tribe.Homestead, Role.Ranger, 75),
+            A("mouse", "Mouse", 1, Tribe.Homestead, Role.Striker, 0, 1, 1.1f),
+            A("dog", "Dog", 2, Tribe.Homestead, Role.Striker, 80),
+            A("cow", "Cow", 2, Tribe.Homestead, Role.Mystic, 70),
+            A("goat", "Goat", 2, Tribe.Homestead, Role.Guardian, 75),
+            A("parrot", "Parrot", 3, Tribe.Homestead, Role.Ranger, 80),
+            A("hamster", "Hamster", 3, Tribe.Homestead, Role.Mystic, 70),
+            A("cat", "Cat", 4, Tribe.Homestead, Role.Striker, 70),
+            A("donkey", "Donkey", 4, Tribe.Homestead, Role.Guardian, 0, 1.25f, 1.15f),
 
-            // ---- Woodland: creatures of the forest ----
-            A("bunny", "Bunny", 1, Tribe.Woodland, Role.Striker, 75, "Thumper", "Stomps around its target for 150% attack and stuns for 1s.",
-                new Effect(Fx.Damage, Who.TargetArea, 1.5f, 0, 1.6f), new Effect(Fx.Stun, Who.TargetArea, 0, 1f, 1.6f)),
-            A("squirrel", "Squirrel", 1, Tribe.Woodland, Role.Ranger, 70, "Acorn Lob", "Lobs an acorn at the farthest enemy for 220% attack and slows it by 30%.",
-                new Effect(Fx.Damage, Who.Farthest, 2.2f), new Effect(Fx.Slow, Who.Farthest, .3f, 3f)),
-            A("beetle", "Beetle", 1, Tribe.Woodland, Role.Guardian, 75, "Carapace", "Shields itself for 40% of its max health.",
-                new Effect(Fx.Shield, Who.Self, .4f)),
-            A("caterpillar", "Caterpillar", 2, Tribe.Woodland, Role.Mystic, 75, "Silk Cocoon", "Wraps the weakest ally in a shield worth 40% of its own max health and hastes it.",
-                new Effect(Fx.Shield, Who.LowestAlly, .4f), new Effect(Fx.Haste, Who.LowestAlly, .3f, 4f)),
-            A("bee", "Bee", 2, Tribe.Woodland, Role.Ranger, 70, "Venom Sting", "Poisons its target for 550% attack over 4s.",
-                new Effect(Fx.Poison, Who.Target, 5.5f, 4f)),
-            A("skunk", "Skunk", 2, Tribe.Woodland, Role.Mystic, 80, "Stink Cloud", "Poisons enemies around its target for 300% attack over 4s and slows them by 20%.",
-                new Effect(Fx.Poison, Who.TargetArea, 3f, 4f, 1.8f), new Effect(Fx.Slow, Who.TargetArea, .2f, 3f, 1.8f)),
-            A("fox", "Fox", 3, Tribe.Woodland, Role.Striker, 70, "Cunning Flurry", "Hits for 260% attack and gains 60% attack speed for 4s.",
-                new Effect(Fx.Damage, Who.Target, 2.6f), new Effect(Fx.Haste, Who.Self, .6f, 4f)),
-            A("raccoon", "Raccoon", 3, Tribe.Woodland, Role.Guardian, 85, "Trash Fort", "Shields itself and nearby allies for 20% of its max health and taunts nearby enemies.",
-                new Effect(Fx.Shield, Who.NearAllies, .2f, 0, 2.6f), new Effect(Fx.Taunt, Who.SelfArea, 0, 2.5f, 4f)),
-            A("deer", "Deer", 4, Tribe.Woodland, Role.Mystic, 90, "Forest Blessing", "Heals the team for 260% attack and hastes it by 35% for 4s.",
-                new Effect(Fx.Heal, Who.AllAllies, 2.6f), new Effect(Fx.Haste, Who.AllAllies, .35f, 4f)),
-            A("eagle", "Eagle", 4, Tribe.Woodland, Role.Ranger, 70, "Sky Dive", "Dives on the farthest enemy for 450% attack and stuns it for 1.5s.",
-                new Effect(Fx.Damage, Who.Farthest, 4.5f), new Effect(Fx.Stun, Who.Farthest, 0, 1.5f)),
+            // ---- Woodland: venom and renewal ----
+            A("bunny", "Bunny", 1, Tribe.Woodland, Role.Striker, 70),
+            A("squirrel", "Squirrel", 1, Tribe.Woodland, Role.Ranger, 70),
+            A("beetle", "Beetle", 1, Tribe.Woodland, Role.Guardian, 75),
+            A("caterpillar", "Caterpillar", 2, Tribe.Woodland, Role.Mystic, 75),
+            A("bee", "Bee", 2, Tribe.Woodland, Role.Ranger, 70),
+            A("skunk", "Skunk", 2, Tribe.Woodland, Role.Mystic, 75),
+            A("fox", "Fox", 3, Tribe.Woodland, Role.Striker, 70),
+            A("raccoon", "Raccoon", 3, Tribe.Woodland, Role.Guardian, 80),
+            A("deer", "Deer", 4, Tribe.Woodland, Role.Mystic, 90),
+            A("eagle", "Eagle", 4, Tribe.Woodland, Role.Ranger, 70),
 
-            // ---- Wilds: savanna and jungle ----
-            A("hog", "Warthog", 1, Tribe.Wilds, Role.Guardian, 80, "Boar Rush", "Rams its target for 220% attack and stuns for 1.2s.",
-                new Effect(Fx.Damage, Who.Target, 2.2f), new Effect(Fx.Stun, Who.Target, 0, 1.2f)),
-            A("monkey", "Monkey", 1, Tribe.Wilds, Role.Ranger, 70, "Banana Toss", "Hits its target for 240% attack and slows it by 35%.",
-                new Effect(Fx.Damage, Who.Target, 2.4f), new Effect(Fx.Slow, Who.Target, .35f, 3f)),
-            A("zebra", "Zebra", 1, Tribe.Wilds, Role.Striker, 70, "Stripe Kick", "Kicks enemies around its target for 140% attack and slows them by 25%.",
-                new Effect(Fx.Damage, Who.TargetArea, 1.4f, 0, 1.6f), new Effect(Fx.Slow, Who.TargetArea, .25f, 3f, 1.6f)),
-            A("giraffe", "Giraffe", 2, Tribe.Wilds, Role.Ranger, 75, "Long Reach", "Strikes the farthest enemy for 350% attack.",
-                new Effect(Fx.Damage, Who.Farthest, 3.5f)),
-            A("koala", "Koala", 2, Tribe.Wilds, Role.Mystic, 85, "Sleepy Haze", "Puts enemies around its target to sleep for 1.6s.",
-                new Effect(Fx.Damage, Who.TargetArea, 1.2f, 0, 1.8f), new Effect(Fx.Stun, Who.TargetArea, 0, 1.6f, 1.8f)),
-            A("hyena", "Hyena", 2, Tribe.Wilds, Role.Striker, 75, "Cackle", "Hits its target for 260% attack and gains 25% attack for 4s.",
-                new Effect(Fx.Damage, Who.Target, 2.6f), new Effect(Fx.Might, Who.Self, .25f, 4f)),
-            A("panda", "Panda", 3, Tribe.Wilds, Role.Guardian, 85, "Bamboo Feast", "Heals 22% max health, shields for 18% and taunts nearby enemies.",
-                new Effect(Fx.HealHp, Who.Self, .22f), new Effect(Fx.Shield, Who.Self, .18f), new Effect(Fx.Taunt, Who.SelfArea, 0, 2.5f, 4f)),
-            A("tiger", "Tiger", 3, Tribe.Wilds, Role.Striker, 70, "Ambush", "Leaps to the farthest enemy and strikes for 330% attack.",
-                new Effect(Fx.Leap, Who.Farthest), new Effect(Fx.Damage, Who.Target, 3.3f)),
-            A("lion", "Lion", 4, Tribe.Wilds, Role.Striker, 85, "King's Roar", "Hits nearby enemies for 200% attack and gives the team 30% attack for 5s.",
-                new Effect(Fx.Damage, Who.SelfArea, 2f, 0, 2.4f), new Effect(Fx.Might, Who.AllAllies, .3f, 5f)),
-            A("elephant", "Elephant", 4, Tribe.Wilds, Role.Guardian, 95, "Earthquake", "Shakes nearby enemies for 300% attack, stuns for 1.5s and shields itself for 25%.",
-                new Effect(Fx.Damage, Who.SelfArea, 3f, 0, 2.6f), new Effect(Fx.Stun, Who.SelfArea, 0, 1.5f, 2.6f), new Effect(Fx.Shield, Who.Self, .25f)),
+            // ---- Wilds: the hunt ----
+            A("hog", "Warthog", 1, Tribe.Wilds, Role.Guardian, 0, 1.1f),
+            A("monkey", "Monkey", 1, Tribe.Wilds, Role.Ranger, 70),
+            A("zebra", "Zebra", 1, Tribe.Wilds, Role.Striker, 75),
+            A("giraffe", "Giraffe", 2, Tribe.Wilds, Role.Ranger, 0, 1.1f, 1.1f),
+            A("koala", "Koala", 2, Tribe.Wilds, Role.Mystic, 85),
+            A("hyena", "Hyena", 2, Tribe.Wilds, Role.Striker, 80),
+            A("panda", "Panda", 3, Tribe.Wilds, Role.Guardian, 85),
+            A("tiger", "Tiger", 3, Tribe.Wilds, Role.Striker, 75),
+            A("lion", "Lion", 4, Tribe.Wilds, Role.Striker, 85),
+            A("elephant", "Elephant", 4, Tribe.Wilds, Role.Guardian, 90),
 
-            // ---- Water: rivers, seas and ice ----
-            A("crab", "Crab", 1, Tribe.Water, Role.Guardian, 85, "Hard Shell", "Shields nearby allies for 16% of its own max health.",
-                new Effect(Fx.Shield, Who.NearAllies, .16f, 0, 2.6f)),
-            A("beaver", "Beaver", 1, Tribe.Water, Role.Guardian, 80, "Dam Up", "Shields itself for 30% max health and taunts nearby enemies.",
-                new Effect(Fx.Shield, Who.Self, .3f), new Effect(Fx.Taunt, Who.SelfArea, 0, 2.5f, 4f)),
-            A("mallard", "Mallard", 1, Tribe.Water, Role.Mystic, 70, "Preening", "Heals the weakest ally for 320% attack.",
-                new Effect(Fx.Heal, Who.LowestAlly, 3.2f)),
-            A("fish", "Clownfish", 2, Tribe.Water, Role.Ranger, 75, "Bubble Burst", "Bursts around its target for 200% attack and slows by 30%.",
-                new Effect(Fx.Damage, Who.TargetArea, 2f, 0, 1.8f), new Effect(Fx.Slow, Who.TargetArea, .3f, 3f, 1.8f)),
-            A("axolotl", "Axolotl", 2, Tribe.Water, Role.Mystic, 80, "Regrowth", "Heals the whole team for 120% attack.",
-                new Effect(Fx.Heal, Who.AllAllies, 1.2f)),
-            A("platypus", "Platypus", 2, Tribe.Water, Role.Striker, 75, "Venom Spur", "Hits its target for 200% attack and poisons it for 250% attack over 4s.",
-                new Effect(Fx.Damage, Who.Target, 2f), new Effect(Fx.Poison, Who.Target, 2.5f, 4f)),
-            A("penguin", "Penguin", 3, Tribe.Water, Role.Mystic, 80, "Snow Slide", "Slows enemies around its target by 50% and gives the team 15 energy.",
-                new Effect(Fx.Damage, Who.TargetArea, 2f, 0, 2.2f), new Effect(Fx.Slow, Who.TargetArea, .5f, 3f, 2.2f), new Effect(Fx.Energy, Who.AllAllies, 15)),
-            A("tapir", "Tapir", 3, Tribe.Water, Role.Guardian, 85, "Wallow", "Heals itself for 20% of its max health, shields nearby allies for 12% and taunts nearby enemies.",
-                new Effect(Fx.HealHp, Who.Self, .2f), new Effect(Fx.Shield, Who.NearAllies, .12f, 0, 2.6f), new Effect(Fx.Taunt, Who.SelfArea, 0, 2.5f, 4f)),
-            A("polar", "Polar Bear", 4, Tribe.Water, Role.Striker, 85, "Avalanche", "Crushes enemies around its target for 280% attack and stuns for 1.4s.",
-                new Effect(Fx.Damage, Who.TargetArea, 2.8f, 0, 2f), new Effect(Fx.Stun, Who.TargetArea, 0, 1.4f, 2f)),
-            A("buffalo", "Buffalo", 4, Tribe.Water, Role.Guardian, 90, "Horn Charge", "Charges enemies around its target for 260% attack, stuns them for 1.3s and shields itself for 20%.",
-                new Effect(Fx.Damage, Who.TargetArea, 2.6f, 0, 1.8f), new Effect(Fx.Stun, Who.TargetArea, 0, 1.3f, 1.8f), new Effect(Fx.Shield, Who.Self, .2f)),
+            // ---- Water: tide and ice ----
+            A("crab", "Crab", 1, Tribe.Water, Role.Guardian, 75),
+            A("beaver", "Beaver", 1, Tribe.Water, Role.Guardian, 80),
+            A("mallard", "Mallard", 1, Tribe.Water, Role.Mystic, 70),
+            A("fish", "Clownfish", 2, Tribe.Water, Role.Ranger, 0),
+            A("axolotl", "Axolotl", 2, Tribe.Water, Role.Mystic, 0, 1, 1.2f),
+            A("platypus", "Platypus", 2, Tribe.Water, Role.Striker, 75),
+            A("penguin", "Penguin", 3, Tribe.Water, Role.Mystic, 85),
+            A("tapir", "Tapir", 3, Tribe.Water, Role.Guardian, 85),
+            A("polar", "Polar Bear", 4, Tribe.Water, Role.Striker, 80),
+            A("buffalo", "Buffalo", 4, Tribe.Water, Role.Guardian, 90),
 
             // ---- Mythic: never in the shop, hatched from a Mythic Egg ----
-            A("crystal-golem", "Crystal Golem", 5, Tribe.Mythic, Role.Guardian, 100, "Crystal Bulwark", "Shields the whole team for 12% of its own max health and taunts nearby enemies.",
-                new Effect(Fx.Shield, Who.AllAllies, .12f), new Effect(Fx.Taunt, Who.SelfArea, 0, 3f, 4f)),
-            A("dragon", "Dragon", 5, Tribe.Mythic, Role.Ranger, 100, "Dragonfire", "Breathes fire on every enemy for 150% attack and burns them for 200% attack over 4s.",
-                new Effect(Fx.Damage, Who.AllEnemies, 1.5f), new Effect(Fx.Poison, Who.AllEnemies, 2f, 4f)),
-            A("unicorn", "Unicorn", 5, Tribe.Mythic, Role.Mystic, 95, "Rainbow Blessing", "Heals the whole team for 200% attack and gives it 25% attack for 5s.",
-                new Effect(Fx.Heal, Who.AllAllies, 2f), new Effect(Fx.Might, Who.AllAllies, .25f, 5f)),
-            A("yeti", "Yeti", 5, Tribe.Mythic, Role.Striker, 95, "Blizzard", "Smashes nearby enemies for 250% attack, stuns them for 1.5s and slows them by 40%.",
-                new Effect(Fx.Damage, Who.SelfArea, 2.5f, 0, 2.6f), new Effect(Fx.Stun, Who.SelfArea, 0, 1.5f, 2.6f), new Effect(Fx.Slow, Who.SelfArea, .4f, 3f, 2.6f)),
-            A("jackalope", "Jackalope", 5, Tribe.Mythic, Role.Striker, 80, "Trick Hop", "Leaps to the farthest enemy, strikes for 300% attack and gains 50% attack speed for 4s.",
-                new Effect(Fx.Leap, Who.Farthest), new Effect(Fx.Damage, Who.Target, 3f), new Effect(Fx.Haste, Who.Self, .5f, 4f)),
+            A("crystal-golem", "Crystal Golem", 5, Tribe.Mythic, Role.Guardian, 100),
+            A("dragon", "Dragon", 5, Tribe.Mythic, Role.Ranger, 100),
+            A("unicorn", "Unicorn", 5, Tribe.Mythic, Role.Mystic, 95),
+            A("yeti", "Yeti", 5, Tribe.Mythic, Role.Striker, 95),
+            A("jackalope", "Jackalope", 5, Tribe.Mythic, Role.Striker, 80),
         };
+
+        // ---- summons: made during fights, never bought ----
+        /// <summary>Laid by a Chick; hatches into a <see cref="Chickling"/>.</summary>
+        public static readonly AnimalDef Egg = new AnimalDef
+        { Id = "egg", Name = "Egg", ModelName = "summon-egg", Summon = true, Fixed = true, Tier = 1, Tribe = Tribe.Homestead, Role = Role.Guardian, Interval = 1, Range = 0, Speed = 0 };
+        /// <summary>What a Phoenix Egg leaves behind. It never hatches; its holder revives from it.</summary>
+        public static readonly AnimalDef PhoenixEgg = new AnimalDef
+        { Id = "phoenix-egg", Name = "Phoenix Egg", ModelName = "summon-egg", Summon = true, Fixed = true, Tier = 1, Tribe = Tribe.Mythic, Role = Role.Guardian, Interval = 1, Range = 0, Speed = 0 };
+        public static readonly AnimalDef Chickling = new AnimalDef
+        { Id = "chickling", Name = "Chickling", ModelName = "animal-chick", Summon = true, Tier = 1, Tribe = Tribe.Homestead, Role = Role.Ranger, EnergyCost = 90, Interval = 1, Range = 4.5f, Speed = 2.6f };
+        /// <summary>Built by a Beaver.</summary>
+        public static readonly AnimalDef Dam = new AnimalDef
+        { Id = "dam", Name = "Dam", ModelName = "summon-dam", Summon = true, Fixed = true, Tier = 1, Tribe = Tribe.Water, Role = Role.Guardian, Interval = 1, Range = 0, Speed = 0 };
+        public static readonly AnimalDef[] Summons = { Egg, PhoenixEgg, Chickling, Dam };
+
+        /// <summary>How many items an animal can hold. The Donkey carries one more.</summary>
+        public static int ItemSlots(AnimalDef d) => d.Id == "donkey" ? MaxItems + 1 : MaxItems;
 
         // ---- collections ----
         public const int CollectionCount = 4, CollectionsPerRun = 2, PerkNeeds = 2, MythicTier = 5;
 
         public static readonly CollectionDef[] Collections =
         {
-            new CollectionDef { Tribe = Tribe.Homestead, Name = "Homestead", Theme = "Farm animals and pets", PerkName = "Well Fed", Perk = new Mods { Hp = .12f } },
-            new CollectionDef { Tribe = Tribe.Woodland, Name = "Woodland", Theme = "Creatures of the forest", PerkName = "Bramble", Perk = new Mods { Poison = .2f } },
-            new CollectionDef { Tribe = Tribe.Wilds, Name = "Wilds", Theme = "Savanna and jungle", PerkName = "The Hunt", Perk = new Mods { Atk = .1f } },
-            new CollectionDef { Tribe = Tribe.Water, Name = "Water", Theme = "Rivers, seas and ice", PerkName = "Tidal Flow", Perk = new Mods { Energy = 15 } },
+            // The keyword part of each perk is applied by BattleSim (see BattleSim.Perk); Perk holds the plain bonus, if any.
+            new CollectionDef { Tribe = Tribe.Homestead, Name = "Homestead", Theme = "Brood and care: summons, falling allies, items", PerkName = "Well Fed",
+                PerkEffect = "summons get 50% more health and attack, and the whole team 8% more health.", Perk = new Mods { Hp = .08f } },
+            new CollectionDef { Tribe = Tribe.Woodland, Name = "Woodland", Theme = "Venom and renewal: Poison and revivals", PerkName = "Bramble",
+                PerkEffect = "every Poison the team applies adds 1 more stack." },
+            new CollectionDef { Tribe = Tribe.Wilds, Name = "Wilds", Theme = "The hunt: Prey, kills and momentum", PerkName = "The Hunt",
+                PerkEffect = "Prey takes 15% more damage from the team." },
+            new CollectionDef { Tribe = Tribe.Water, Name = "Water", Theme = "Tide and ice: Soak, Freeze and position", PerkName = "Tidal Flow",
+                PerkEffect = "Soaks the team applies last twice as long." },
         };
         public static CollectionDef Collection(Tribe t) => (int)t < CollectionCount ? Collections[(int)t] : null;
         public static IEnumerable<AnimalDef> Members(Tribe t) => Animals.Where(a => a.Tribe == t);
@@ -170,25 +146,42 @@ namespace AutoJungle
         };
 
         /// <summary>The bonds between neighbouring cells of one side's board. Cells are checked front row first, left to right,
-        /// each with its right then its rear neighbour, so the result does not depend on the order of <paramref name="team"/>.</summary>
-        public static List<Bond> FindBonds(IEnumerable<(int Cell, Role Role)> team)
+        /// each with its right then its rear neighbour, so the result does not depend on the order of <paramref name="team"/>.
+        /// <paramref name="team"/> gives each animal's cell, role and, for a Platypus, its star level (0 for everyone else):
+        /// a Platypus plays whatever role makes a bond, and at three stars bonds with every neighbour.</summary>
+        public static List<Bond> FindBonds(IEnumerable<(int Cell, Role Role, int Odd)> team)
         {
-            var at = new Dictionary<int, Role>();
-            foreach (var t in team) if (t.Cell >= 0 && t.Cell < BattleSim.Cells) at[t.Cell] = t.Role;
+            var at = new Dictionary<int, (Role Role, int Odd)>();
+            foreach (var t in team) if (t.Cell >= 0 && t.Cell < BattleSim.Cells) at[t.Cell] = (t.Role, t.Odd);
             var bonds = new List<Bond>();
-            bool Free(int cell, BondDef d) => bonds.Count(b => b.Has(cell)) < MaxBonds && !bonds.Any(b => b.Def == d && b.Has(cell));
+            bool Free(int cell, BondDef d)
+            {
+                bool wild = at[cell].Odd >= 3;
+                return bonds.Count(b => b.Has(cell)) < (wild ? 4 : MaxBonds) && (wild || !bonds.Any(b => b.Def == d && b.Has(cell)));
+            }
             for (int c = 0; c < BattleSim.Cells; c++)
             {
-                if (!at.TryGetValue(c, out var role)) continue;
+                if (!at.ContainsKey(c)) continue;
                 foreach (int n in new[] { c % BattleSim.Cols < BattleSim.Cols - 1 ? c + 1 : -1, c + BattleSim.Cols })
                 {
-                    if (n < 0 || !at.TryGetValue(n, out var other)) continue;
-                    var def = Bonds.FirstOrDefault(b => b.Joins(role, other));
-                    if (def != null && Free(c, def) && Free(n, def)) bonds.Add(new Bond(def, c, n));
+                    if (n < 0 || !at.ContainsKey(n)) continue;
+                    var (rc, rn) = Roles(at[c], at[n]);
+                    var def = Bonds.FirstOrDefault(b => b.Joins(rc, rn));
+                    if (def == null || !Free(c, def) || !Free(n, def)) continue;
+                    bonds.Add(rc == def.A ? new Bond(def, c, n) : new Bond(def, n, c));
                 }
             }
             return bonds;
         }
+
+        /// <summary>The roles two neighbours play in a bond. A Platypus keeps its own role when it can, otherwise takes the first that bonds.</summary>
+        static (Role, Role) Roles((Role Role, int Odd) a, (Role Role, int Odd) b)
+        {
+            if (a.Odd > 0 && b.Odd == 0) return (a.Role != b.Role ? a.Role : Others(b.Role), b.Role);
+            if (b.Odd > 0 && a.Odd == 0) return (a.Role, b.Role != a.Role ? b.Role : Others(a.Role));
+            return (a.Role, b.Role);
+        }
+        static Role Others(Role r) => r == Role.Guardian ? Role.Ranger : Role.Guardian;
 
         /// <summary>Chip indices: collections (and Mythic) first, then roles. Colours come from <see cref="Palette.Trait"/>.</summary>
         public const int TribeCount = 5;
@@ -197,20 +190,33 @@ namespace AutoJungle
         public static string TraitName(int i) => i < TribeCount ? (i < CollectionCount ? Collections[i].Name : "Mythic") : ((Role)(i - TribeCount)).ToString();
 
 
+        // Items keep their names across versions: saved runs refer to them by name.
         public static readonly ItemDef[] Items =
         {
+            // Plain stats.
             new ItemDef { Name = "Fire Pepper", Icon = "pepper", Cost = 4, Mods = new Mods { Atk = .3f } },
-            new ItemDef { Name = "Brain Freeze", Icon = "ice-cream", Cost = 4, Mods = new Mods { Power = .45f } },
-            new ItemDef { Name = "Wild Mushroom", Icon = "mushroom", Cost = 4, Mods = new Mods { Poison = .45f } },
+            new ItemDef { Name = "Hearty Ham", Icon = "whole-ham", Cost = 3, Mods = new Mods { Hp = .3f } },
             new ItemDef { Name = "Espresso", Icon = "cup-coffee", Cost = 4, Mods = new Mods { Haste = .28f } },
             new ItemDef { Name = "Fizzy Soda", Icon = "soda-can", Cost = 3, Mods = new Mods { Energy = 35, EnergyGain = .15f } },
-            new ItemDef { Name = "Hearty Ham", Icon = "whole-ham", Cost = 3, Mods = new Mods { Hp = .3f } },
             new ItemDef { Name = "Coconut Shell", Icon = "coconut", Cost = 4, Mods = new Mods { Reduct = .18f } },
-            new ItemDef { Name = "Prickly Pineapple", Icon = "pineapple", Cost = 3, Mods = new Mods { Thorns = .3f, Hp = .1f } },
-            new ItemDef { Name = "Blood Beet", Icon = "beet", Cost = 5, Mods = new Mods { Lifesteal = .25f } },
             new ItemDef { Name = "Lucky Cherries", Icon = "cherries", Cost = 4, Mods = new Mods { Crit = .3f } },
-            new ItemDef { Name = "Phoenix Egg", Icon = "egg", Cost = 6, Mods = new Mods { Revive = .4f } },
-            new ItemDef { Name = "Splat Melon", Icon = "watermelon", Cost = 5, Mods = new Mods { Splash = .4f } },
+            // Keywords: each one either feeds a keyword or pays it off.
+            new ItemDef { Name = "Wild Mushroom", Short = "Attacks add 1 Poison", Icon = "mushroom", Cost = 4, Mods = new Mods { PoisonHit = 1 }, Text = "Attacks add 1 Poison.", Feeds = new[] { Kw.Poison } },
+            new ItemDef { Name = "Rotten Apple", Short = "+50% damage to Poisoned", Icon = "apple-half", Cost = 4, Mods = new Mods { VsPoisoned = .5f }, Text = "Attacks deal 50% more damage to Poisoned enemies.", Uses = new[] { Kw.Poison } },
+            new ItemDef { Name = "Water Bottle", Short = "Every 3rd attack Soaks", Icon = "soda-bottle", Cost = 3, Mods = new Mods { SoakHit = 1f / 3 }, Text = "Every third attack Soaks for 4s.", Feeds = new[] { Kw.Soaked } },
+            new ItemDef { Name = "Brain Freeze", Short = "Longer Freezes; Freezes the first Soaked", Icon = "ice-cream", Cost = 4, Mods = new Mods { FreezeLong = .5f }, Text = "Freezes the holder applies last 50% longer, and the first Soaked enemy it hits each fight Freezes.",
+                Feeds = new[] { Kw.Frozen }, Uses = new[] { Kw.Soaked, Kw.Frozen } },
+            new ItemDef { Name = "Hunter's Jerky", Short = "Heal and energy from Prey", Icon = "meat-cooked", Cost = 4, Mods = new Mods { PreyLeech = .3f }, Text = "Attacks on Prey heal for 30% of the damage, and killing Prey gives 25 energy.", Uses = new[] { Kw.Prey } },
+            new ItemDef { Name = "Lullaby Tea", Short = "Crits Stunned and Frozen", Icon = "cup-tea", Cost = 4, Mods = new Mods { LullCrit = 1 }, Text = "Attacks on Stunned or Frozen enemies always crit.", Uses = new[] { Kw.Stun, Kw.Frozen, Kw.Sleep } },
+            new ItemDef { Name = "Prickly Pineapple", Short = "Thorns that Poison", Icon = "pineapple", Cost = 3, Mods = new Mods { Thorns = .3f, Hp = .1f, ThornPoison = 1 }, Text = "+10% health. Reflects 30% of attack damage, and melee attackers gain 1 Poison.",
+                Feeds = new[] { Kw.Poison }, Uses = new[] { Kw.Taunt } },
+            new ItemDef { Name = "Phoenix Egg", Short = "Revive from an egg", Icon = "egg", Cost = 6, Mods = new Mods { Phoenix = .4f }, Text = "The first time the holder falls, it leaves an egg; if the egg survives 3s, the holder comes back with 40% health.",
+                Feeds = new[] { Kw.Death } },
+            new ItemDef { Name = "Nest Muffin", Short = "Stronger Summons", Icon = "muffin", Cost = 4, Mods = new Mods { Nest = .3f }, Text = "Summons the holder makes copy its items and get 30% more health and attack.", Uses = new[] { Kw.Summon } },
+            new ItemDef { Name = "Blood Beet", Short = "20% lifesteal, x2 in Zones", Icon = "beet", Cost = 5, Mods = new Mods { Lifesteal = .2f, ZoneLeech = 1 }, Text = "20% lifesteal, doubled while standing in an allied Zone.", Uses = new[] { Kw.Zone } },
+            new ItemDef { Name = "Splat Melon", Short = "Splash spreads debuffs", Icon = "watermelon", Cost = 5, Mods = new Mods { Splash = .4f, SplashCopy = 1 }, Text = "Attacks splash for 40% damage, and pass the target's debuffs on to the splashed enemies.",
+                Uses = new[] { Kw.Poison, Kw.Soaked, Kw.Frozen, Kw.Stun, Kw.Sleep, Kw.Rooted, Kw.Burn } },
+            new ItemDef { Name = "Party Donut", Short = "Ally falls: energy, attack", Icon = "donut-sprinkles", Cost = 4, Mods = new Mods { DeathFury = 20 }, Text = "Whenever an ally falls, gains 20 energy and 10% attack for the rest of the fight.", Uses = new[] { Kw.Death } },
         };
 
         public static readonly RelicDef[] Relics =
