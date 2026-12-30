@@ -38,6 +38,7 @@ namespace AutoJungle
     }
 
     /// <summary>Additive bonuses. Items, synergies, relics and enemy scaling are all expressed as Mods.</summary>
+    [Serializable]
     public class Mods
     {
         public float Hp, Atk, Haste, Crit, Lifesteal, Reduct, Energy, EnergyGain, Power, Thorns, Poison, Splash, Revive, Dodge;

@@ -2493,7 +2493,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4891909363483114493, guid: ed0a18f7c3c4b1203927bd67b26791e9, type: 3}
       propertyPath: m_text
-      value: Quit to title
+      value: Save & quit
       objectReference: {fileID: 0}
     - target: {fileID: 8284514339472070830, guid: ed0a18f7c3c4b1203927bd67b26791e9, type: 3}
       propertyPath: m_Pivot.x

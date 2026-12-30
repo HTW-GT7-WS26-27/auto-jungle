@@ -82,9 +82,13 @@ namespace AutoJungle
 
         public void ToTitle()
         {
+            // Leaving mid-run suspends it. Battles and results saved themselves when they happened.
+            bool suspended = Run != null && Phase != Phase.Ended;
+            if (suspended && Phase == Phase.Shop) SaveRun(RunSave.Stage.Shop);
             ClearAll(); Run = null; Paused = false; Sfx.Ducked = false; SetPhase(Phase.Title); ShowBonds();
             titleCast.SetActive(true);
             UI.Refresh(); UI.ShowTitle(PlayerPrefs.GetInt("aj.best", 0));
+            if (suspended) UI.Toast("Run saved. Continue it from here whenever you like");
         }
 
         /// <summary>The two collections chosen last, remembered between sessions.</summary>
@@ -106,11 +110,48 @@ namespace AutoJungle
         public void StartRun() => StartRun(System.Environment.TickCount);
         public void StartRun(int seed)
         {
+            RunSave.Delete();
             ClearAll(); Paused = false; Sfx.Ducked = false; History.Clear(); Speed = 1;
-            Run = new RunState(seed, SavedCollections); Run.Merged += OnMerged;
+            Run = new RunState(seed, SavedCollections); Run.Merged += OnMerged; logId = null;
             UI.CloseScreen(); EnterShop(); Sfx.Play("start");
             UI.Banner("Battle 1", ClickToBuy ? "Buy a few animals, then fight" : "Drag a few animals onto the green, then fight");
         }
+
+        /// <summary>Picks up the suspended run where it was left: in the shop, replaying the battle that was under way, or right after a battle.</summary>
+        public void ContinueRun()
+        {
+            var save = RunSave.Load(); RunState run = null;
+            try { run = save?.Restore(); }
+            catch (System.Exception e) { Debug.LogWarning($"AutoJungle: the suspended run no longer fits the game ({e.Message})."); }
+            if (run == null) { RunSave.Delete(); ToTitle(); Deny("The saved run could not be loaded"); return; }
+
+            ClearAll(); Paused = false; Sfx.Ducked = false; History.Clear(); History.AddRange(save.History); Speed = Mathf.Max(1, save.Speed);
+            Run = run; Run.Merged += OnMerged; logId = string.IsNullOrEmpty(save.LogId) ? null : save.LogId;
+            UI.CloseScreen(); Sfx.Play("start");
+            switch (save.At)
+            {
+                case RunSave.Stage.Battle: EnterShop(); BeginBattle(save.BattleSeed); break;
+                case RunSave.Stage.Result: lastWon = save.LastWon; Sync(); SetPhase(Phase.Result); UI.Refresh(); AfterResult(); break;
+                default: EnterShop(); UI.Banner("Welcome back", $"Battle {Run.Battle}", 1.2f); break;
+            }
+        }
+
+        /// <summary>This run's entry in the run history, once it has one. An endless run updates it when it finally ends.</summary>
+        string logId;
+        /// <summary>The seed of the battle under way, kept so a suspended battle replays the same way.</summary>
+        int battleSeed;
+        bool saveDue;
+
+        void SaveRun(RunSave.Stage stage)
+        {
+            if (Run == null) return;
+            var save = RunSave.From(Run); save.At = stage; save.BattleSeed = battleSeed; save.LastWon = lastWon; save.Speed = Speed; save.LogId = logId; save.History = History.ToList();
+            save.Write(); saveDue = false;
+        }
+
+        // Closing the game while shopping keeps the latest purchases.
+        void OnApplicationQuit() { if (Run != null && Phase == Phase.Shop) SaveRun(RunSave.Stage.Shop); }
+        void OnApplicationPause(bool paused) { if (paused) OnApplicationQuit(); }
 
         void EnterShop()
         {
@@ -151,7 +192,7 @@ namespace AutoJungle
                 v.Spec = a.ToSpec(); v.Unit = null; v.SetSize(a.Star, false); v.Facing = Vector3.forward; v.Play("idle");
                 if (v != dragged) v.Target = Arena.SlotPos(a.Slot);
             }
-            ShowBonds();
+            ShowBonds(); saveDue = true;
         }
 
         /// <summary>Draws the bonds of both teams while shopping, where they help with placing animals.</summary>
@@ -336,7 +377,13 @@ namespace AutoJungle
             if (Run.TeamCount == 0) { Deny("Put at least one animal on the green"); return; }
             if (Run.MustSell) { Deny(Run.Blocked); return; }
             CancelOffer(); CancelItemOffer(); UI.ClearHeld(); if (dragged) { dragged.Dragging = false; dragged = null; } Sync();
-            Sim = Run.StartBattle(); tickDebt = 0; endDelay = 0; fighters.Clear();
+            BeginBattle(Run.Rng.Next());
+        }
+
+        void BeginBattle(int seed)
+        {
+            battleSeed = seed; SaveRun(RunSave.Stage.Battle);
+            Sim = Run.StartBattle(seed); tickDebt = 0; endDelay = 0; fighters.Clear();
             foreach (var u in Sim.Units)
             {
                 var v = u.Side == 0 ? mine[u.Spec.Owner] : enemies.Find(e => e.Spec == u.Spec);
@@ -350,6 +397,7 @@ namespace AutoJungle
 
         void Update()
         {
+            if (saveDue && Run != null && Phase == Phase.Shop) SaveRun(RunSave.Stage.Shop);
             var k = Keyboard.current;
             if (k != null)
             {
@@ -429,6 +477,7 @@ namespace AutoJungle
             // A lost final boss is fought again, so its pip stays open.
             if (lastWon || Run.Battle != GameData.FinalBattle) History.Add(lastWon);
             if (Run.Wins > PlayerPrefs.GetInt("aj.best", 0)) PlayerPrefs.SetInt("aj.best", Run.Wins);
+            SaveRun(RunSave.Stage.Result);
             UI.Refresh();
             if (Run.Hearts <= 0) End(false);
             else if (lastWon && Run.Battle == GameData.FinalBattle) End(true);
@@ -437,6 +486,7 @@ namespace AutoJungle
 
         void End(bool victory)
         {
+            logId = RunLog.Save(Run, logId).Id; RunSave.Delete();
             SetPhase(Phase.Ended); UI.Refresh(); UI.ShowEnd(victory, Run.Wins, PlayerPrefs.GetInt("aj.best", 0));
             Sfx.Play(victory ? "champion" : "gameover");
             if (victory) { for (int x = -4; x <= 4; x += 4) effects.Confetti(new Vector3(x, 1, 0)); }

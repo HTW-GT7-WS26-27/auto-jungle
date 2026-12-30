@@ -33,7 +33,7 @@ namespace AutoJungle
         /// <summary>Raised with the merged animal whenever three copies combine.</summary>
         public event Action<OwnedAnimal> Merged;
 
-        public readonly Random Rng;
+        public readonly RunRandom Rng;
         /// <summary>The two collections this run's shop draws from.</summary>
         public readonly Tribe[] Collections;
         /// <summary>Animals the shop can offer.</summary>
@@ -43,13 +43,18 @@ namespace AutoJungle
         /// <summary>A Mythic waiting to hatch in the next shop, if one was chosen in the draft.</summary>
         public AnimalDef Hatching { get; private set; }
 
-        public RunState(int seed, params Tribe[] collections)
+        public RunState(int seed, params Tribe[] collections) : this(new RunRandom(seed), collections) { RollShop(); Enemies = EnemyGen.Make(Battle, Rng); }
+
+        /// <summary>An empty run on a given generator, for <see cref="RunSave.Restore"/> to fill in.</summary>
+        public RunState(RunRandom rng, Tribe[] collections)
         {
-            Rng = new Random(seed);
+            Rng = rng;
             Collections = collections.Length > 0 ? collections.Distinct().ToArray() : new[] { Tribe.Homestead, Tribe.Woodland };
             Pool = GameData.Regular.Where(a => Collections.Contains(a.Tribe)).ToList();
-            RollShop(); Enemies = EnemyGen.Make(Battle, Rng);
         }
+
+        /// <summary>Puts back the state a save holds that the rules otherwise only set themselves.</summary>
+        public void RestoreFlags(bool mustSell, AnimalDef hatching) { MustSell = mustSell; Hatching = hatching; }
 
         // ---- derived values ----
         public int Cap => GameData.StartCap + CapLevel + Relics.Sum(r => r.Cap);
@@ -228,7 +233,9 @@ namespace AutoJungle
         }
 
         // ---- battles ----
-        public BattleSim StartBattle() => new BattleSim(Team.Select(a => a.ToSpec()).ToList(), Enemies, TeamMods, Rng.Next());
+        public BattleSim StartBattle() => StartBattle(Rng.Next());
+        /// <summary>Starts the battle with a given seed: the same team, enemies and seed always fight the same way.</summary>
+        public BattleSim StartBattle(int seed) => new BattleSim(Team.Select(a => a.ToSpec()).ToList(), Enemies, TeamMods, seed);
 
         public struct Payout { public int Base, Win, Interest, Relics; public int Total => Base + Win + Interest + Relics; }
 

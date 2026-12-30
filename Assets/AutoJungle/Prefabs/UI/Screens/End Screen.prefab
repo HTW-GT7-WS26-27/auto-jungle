@@ -589,6 +589,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Team Portrait
       objectReference: {fileID: 0}
+    - target: {fileID: 7306653594226445529, guid: 2ee270baf2c02553cb79cd19f1d6068f, type: 3}
+      propertyPath: mythicStar
+      value: 
+      objectReference: {fileID: 21300000, guid: 5c91181799113752cb918e16f82e3010, type: 3}
     - target: {fileID: 8982190504056940798, guid: 2ee270baf2c02553cb79cd19f1d6068f, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -695,6 +699,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Team Portrait
       objectReference: {fileID: 0}
+    - target: {fileID: 7306653594226445529, guid: 2ee270baf2c02553cb79cd19f1d6068f, type: 3}
+      propertyPath: mythicStar
+      value: 
+      objectReference: {fileID: 21300000, guid: 5c91181799113752cb918e16f82e3010, type: 3}
     - target: {fileID: 8982190504056940798, guid: 2ee270baf2c02553cb79cd19f1d6068f, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -801,6 +809,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Team Portrait
       objectReference: {fileID: 0}
+    - target: {fileID: 7306653594226445529, guid: 2ee270baf2c02553cb79cd19f1d6068f, type: 3}
+      propertyPath: mythicStar
+      value: 
+      objectReference: {fileID: 21300000, guid: 5c91181799113752cb918e16f82e3010, type: 3}
     - target: {fileID: 8982190504056940798, guid: 2ee270baf2c02553cb79cd19f1d6068f, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -1062,6 +1074,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Team Portrait
       objectReference: {fileID: 0}
+    - target: {fileID: 7306653594226445529, guid: 2ee270baf2c02553cb79cd19f1d6068f, type: 3}
+      propertyPath: mythicStar
+      value: 
+      objectReference: {fileID: 21300000, guid: 5c91181799113752cb918e16f82e3010, type: 3}
     - target: {fileID: 8982190504056940798, guid: 2ee270baf2c02553cb79cd19f1d6068f, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5
@@ -1168,6 +1184,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Team Portrait
       objectReference: {fileID: 0}
+    - target: {fileID: 7306653594226445529, guid: 2ee270baf2c02553cb79cd19f1d6068f, type: 3}
+      propertyPath: mythicStar
+      value: 
+      objectReference: {fileID: 21300000, guid: 5c91181799113752cb918e16f82e3010, type: 3}
     - target: {fileID: 8982190504056940798, guid: 2ee270baf2c02553cb79cd19f1d6068f, type: 3}
       propertyPath: m_Pivot.x
       value: 0.5

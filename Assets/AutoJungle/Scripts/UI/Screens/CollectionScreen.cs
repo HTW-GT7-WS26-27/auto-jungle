@@ -35,6 +35,7 @@ namespace AutoJungle
             bool ready = chosen.Count == GameData.CollectionsPerRun; start.Alt = !ready;
             hint.text = ready ? $"Your shop will offer {string.Join(" and ", chosen.Select(t => GameData.Collection(t).Name))} animals."
                 : $"Pick {GameData.CollectionsPerRun - chosen.Count} more.";
+            if (RunSave.Exists) hint.text += "  <color=#FFB36B>Starting replaces your saved run.</color>";
         }
     }
 }

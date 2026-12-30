@@ -1043,6 +1043,7 @@ MonoBehaviour:
   draft: {fileID: 995686554}
   end: {fileID: 157332579}
   collections: {fileID: 937604880}
+  runs: {fileID: 1826315881}
 --- !u!114 &125272531
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -16827,6 +16828,131 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 792300b8788f54aca84b12be1fe308aa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AutoJungle.TraitChip
+--- !u!1001 &1826315880
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1869919977}
+    m_Modifications:
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_Pivot.x
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_Pivot.y
+      value: 0.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3723804934298287370, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3723804934298287370, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7588504068170027666, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_Name
+      value: Run History Screen
+      objectReference: {fileID: 0}
+    - target: {fileID: 7588504068170027666, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+--- !u!114 &1826315881 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8577017314461548040, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+  m_PrefabInstance: {fileID: 1826315880}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fcb9c40a3abe1eef7911c5284153cd89, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AutoJungle.RunHistoryScreen
+--- !u!224 &1826315882 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 2699227433074485997, guid: 5bf826a34d725ae3d9ef8fd0ca4b2e18, type: 3}
+  m_PrefabInstance: {fileID: 1826315880}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1846500272
 GameObject:
   m_ObjectHideFlags: 0
@@ -18619,6 +18745,7 @@ RectTransform:
   - {fileID: 1518706176}
   - {fileID: 937604881}
   - {fileID: 644169108}
+  - {fileID: 1826315882}
   - {fileID: 919911414}
   - {fileID: 1439751386}
   - {fileID: 995686553}

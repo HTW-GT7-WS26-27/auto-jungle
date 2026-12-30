@@ -29,6 +29,7 @@ namespace AutoJungle
         [SerializeField] DraftScreen draft;
         [SerializeField] EndScreen end;
         [SerializeField] CollectionScreen collections;
+        [SerializeField] RunHistoryScreen runs;
 
         ScreenView open; bool draggingItem;
 
@@ -39,7 +40,7 @@ namespace AutoJungle
         public void Init()
         {
             hud.Init(game); shop.Init(game); inspector.Init(game);
-            foreach (var s in new ScreenView[] { title, help, pause, result, draft, end, collections }) s.Init(game);
+            foreach (var s in new ScreenView[] { title, help, pause, result, draft, end, collections, runs }) s.Init(game);
             overlay.gameObject.SetActive(true); toast.gameObject.SetActive(true); banner.gameObject.SetActive(true); tooltip.Hide(); Hold(null);
         }
 
@@ -103,6 +104,7 @@ namespace AutoJungle
         public void Show(ScreenView s) { if (open && open != s) open.Close(); ClearHeld(); tooltip.Hide(); banner.Hide(); open = s; s.Open(); }
         public void CloseScreen() { if (open) open.Close(); open = null; }
         public void ShowHelp(ScreenView from) { help.From = from; Show(help); }
+        public void ShowRunHistory() { runs.Show(RunLog.Load()); Show(runs); }
         public void ShowTitle(int best) { title.Show(best); Show(title); }
         public void ShowPause() => Show(pause);
         public void ShowResult(RunState.Payout pay, BattleReport report) { result.Show(pay, report); Show(result); }
